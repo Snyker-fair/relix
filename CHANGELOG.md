@@ -12,8 +12,8 @@ Each version's section becomes the notes of its GitHub release.
   without counting its time. Now only **B** goes back from *Opening…*, and while
   the game is getting ready it really cancels it.
 - **Consoles with lots of files:** only the games count toward the limit of 5,000
-  files per console, not their music tracks (`.bin`), so no games are left out. If a
-  console still goes over it, *≡ › Library* says so.
+  files per console, not their music tracks (`.bin`), so no games are left out (scan
+  that console again to see them). If one still goes over it, *≡ › Library* says so.
 - **Nothing half-written:** collections, covers and thumbnails are saved the way your
   data already was, so unplugging the USB drive halfway leaves them as they were.
 - **Your ES-DE original, always kept:** renaming a game also leaves
