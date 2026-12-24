@@ -37,10 +37,9 @@ function variants(/** @type {string} */ word) {
  * @template {{ name: string, sortName?: string }} T
  * @param {T[]} games
  * @param {string} query  what the player typed
- * @param {{ limit?: number }} [options]
  * @returns {T[]}  the ones that match, the closest first
  */
-export function searchGames(games, query, { limit = 60 } = {}) {
+export function searchGames(games, query) {
   const words = searchKey(query).split(' ').filter(Boolean)
   if (words.length === 0) return []
   const phrase = words.join(' ')
@@ -63,6 +62,5 @@ export function searchGames(games, query, { limit = 60 } = {}) {
         a.score - b.score ||
         (a.game.sortName ?? a.game.name).localeCompare(b.game.sortName ?? b.game.name, 'es', { sensitivity: 'base' }),
     )
-    .slice(0, limit)
     .map((f) => f.game)
 }

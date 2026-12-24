@@ -21,18 +21,23 @@
   /**
    * @type {{
    *   focusedId: string | null,
+   *   focusGameId?: string,
    *   boot: boolean,
    *   onOpen: (systemId: string) => void,
    *   onLaunch: (game: any) => void,
    *   onFocusChange: (id: string) => void,
+   *   onFocusGame: (gameId: string) => void,
    *   onOptions: () => void,
    *   onSearch: () => void,
    *   onMenu: (game: any) => void,
    *   onSurprise: () => void,
    * }}
+   *   focusGameId: coming back from a game of Continue playing (its sheet, its cover…): it has the focus
+   *   onFocusGame: which one of them has the focus ('' on the consoles)
    *   onSurprise: "Surprise me", among every console (the die; the left stick only works inside a console)
    */
-  let { focusedId, boot, onOpen, onLaunch, onFocusChange, onOptions, onSearch, onMenu, onSurprise } = $props()
+  let { focusedId, focusGameId, boot, onOpen, onLaunch, onFocusChange, onFocusGame, onOptions, onSearch, onMenu, onSurprise } =
+    $props()
 
   // The two round tools, with the tint they give the screen
   const OPTIONS = $derived({ id: 'options', name: t('Opciones'), shortName: t('Opciones'), color: 'var(--ink-soft)' })
@@ -79,6 +84,12 @@
       ? [...library.recent.filter((g) => g.id !== comeback.id).slice(0, 2), comeback]
       : library.recent.slice(0, 3),
   )
+  // Coming back from one of them, the focus is still there
+  untrack(() => {
+    const i = focusGameId ? recent.findIndex((g) => g.id === focusGameId) : -1
+    if (i >= 0) ((zone = 'recent'), (recentIndex = i))
+  })
+  $effect(() => onFocusGame(zone === 'recent' ? (recent[recentIndex]?.id ?? '') : ''))
   // A game taken out of the row (Y): the focus stays on the row, or goes up if it's empty
   $effect(() => {
     const count = recent.length

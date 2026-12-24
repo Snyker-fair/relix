@@ -25,7 +25,8 @@
 
   /**
    * gameId: rename a single game (from the Y menu), whatever its name is
-   * @type {{ onBack: () => void, onToast: (message: string) => void, gameId?: string }}
+   * onBack: with the game's new id, if it was renamed
+   * @type {{ onBack: (newId?: string) => void, onToast: (message: string) => void, gameId?: string }}
    */
   let { onBack, onToast, gameId } = $props()
 
@@ -178,7 +179,7 @@
       confirming = null
       if (single) {
         singleId = result.id
-        onBack()
+        onBack(result.id)
       }
       // Otherwise, the game leaves the list: the next one stays in the same position
     } catch (e) {

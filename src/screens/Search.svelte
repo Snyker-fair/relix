@@ -9,6 +9,8 @@
    * The keyboard on the left; on the right the results, which change with
    * each letter. From the keyboard's right edge you move to the results.
    */
+  import { untrack } from 'svelte'
+  import { gridWindow } from '../lib/core/gridWindow.js'
   import { getPlatform } from '../lib/core/platforms.js'
   import { searchGames } from '../lib/core/search.js'
   import ChannelIcon from '../lib/ui/ChannelIcon.svelte'
@@ -29,13 +31,20 @@
    *   onBack: () => void,
    *   onLaunch: (game: any) => void,
    *   onMenu: (game: any) => void,
+   *   onSheet: (game: any) => void,
+   *   onFocusGame: (gameId: string) => void,
+   *   focusGameId?: string,
    * }}
+   *   onFocusGame: which result has the focus ('' on the keyboard)
+   *   focusGameId: coming back from a result (its sheet, its cover…): it has the focus
    */
-  let { onBack, onLaunch, onMenu } = $props()
+  let { onBack, onLaunch, onMenu, onSheet, onFocusGame, focusGameId } = $props()
 
   const COLUMNS = 5
   const COVER_W = 178
   const ROW_H = Math.round(COVER_W / TILE_ASPECT) + 36 + 44 // cover + name + gap
+  /** Rows that fit on screen (the third one, partly) */
+  const VISIBLE_ROWS = 3
 
   let query = $state(lastQuery)
   /** 'keys' (keyboard) or 'results' */
@@ -50,9 +59,29 @@
   })
 
   const searching = $derived(query.trim().length > 0)
-  const results = $derived(searching ? searchGames(library.all, query, { limit: 60 }) : library.recent)
+  const results = $derived(searching ? searchGames(library.all, query) : library.recent)
+  // As in the library, only the rows on screen are drawn: all the results count, however many
+  const drawn = $derived(gridWindow(results.length, scrollRow, { columns: COLUMNS, rows: VISIBLE_ROWS }))
 
-  // If the results change, the focus can't stay outside the list
+  // Coming back from a result, the focus is still on it
+  untrack(() => {
+    const i = focusGameId ? results.findIndex((g) => g.id === focusGameId) : -1
+    if (i < 0) return
+    zone = 'results'
+    index = i
+    scrollRow = Math.max(0, Math.floor(i / COLUMNS) - 1)
+  })
+  $effect(() => onFocusGame(zone === 'results' ? (results[index]?.id ?? '') : ''))
+
+  // Another letter is another list: it shows from the top
+  let shownQuery = untrack(() => query)
+  $effect(() => {
+    if (query === shownQuery) return
+    shownQuery = query
+    index = 0
+    scrollRow = 0
+  })
+  // If the results change (a hidden game), the focus can't stay outside the list
   $effect(() => {
     if (index >= results.length) index = Math.max(0, results.length - 1)
     if (results.length === 0 && zone === 'results') zone = 'keys'
@@ -84,6 +113,7 @@
     else if (action === 'down') move(Math.min(index + COLUMNS, results.length - 1))
     else if (action === 'a') onLaunch(results[index])
     else if (action === 'y') (sound.select(), onMenu(results[index]))
+    else if (action === 'rs') (sound.select(), onSheet(results[index]))
     else if (action === 'x') keyboard?.handle('x')
   }
 
@@ -141,8 +171,9 @@
     </p>
   {:else}
     <div class="grid-window">
-      <div class="grid" style:transform="translateY({-scrollRow * ROW_H}px)">
-        {#each results as game, i (game.id)}
+      <div class="grid" style:transform="translateY({-scrollRow * ROW_H}px)" style:padding-top="{drawn.firstRow * ROW_H}px">
+        {#each results.slice(drawn.start, drawn.end) as game, k (game.id)}
+          {@const i = drawn.start + k}
           {@const platform = getPlatform(game.system)}
           <button
             class="cell"
@@ -176,6 +207,7 @@
     : [
         { button: 'a', label: t('Jugar') },
         { button: 'y', label: t('Menú') },
+        { button: 'rs', label: t('Ficha') },
         { button: 'x', label: t('Borrar') },
         { button: 'b', label: t('Volver') },
       ]}

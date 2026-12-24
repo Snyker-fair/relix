@@ -194,3 +194,64 @@ test('the diagnostic log says where to report a problem, without codes to scan',
   await expect(page.locator('.panel')).toHaveCount(0)
   expect(errors).toEqual([])
 })
+
+/** The console's saved list, so opening doesn't scan it @param {Record<string, string[]>} files */
+const scans = (files) => ({
+  driveId: 'demo',
+  systems: Object.fromEntries(Object.entries(files).map(([id, list]) => [id, { folder: id, files: list, scannedAt: Date.now() }])),
+})
+
+test('coming back from what a game opens, the focus is still on that game', async ({ page }) => {
+  await open(page)
+  await home(page)
+  await press(page, 'Enter')
+  await press(page, 'ArrowDown')
+  await press(page, 'ArrowRight', 2)
+  await page.waitForTimeout(300)
+  const name = page.locator('.detail h1')
+  const game = await name.textContent()
+  expect(game).toBeTruthy()
+
+  /** @param {string} option  in the game menu */
+  const choose = async (option) => {
+    await press(page, 'y')
+    const focused = page.locator('aside.sheet .item.focused')
+    for (let i = 0; i < 12 && !(await focused.textContent())?.includes(option); i++) await press(page, 'ArrowDown')
+    await press(page, 'Enter')
+    await expect(page.locator('.title-pill')).toBeVisible()
+    await press(page, 'Escape')
+    await expect(name).toHaveText(String(game))
+  }
+  await choose('Cambiar portada')
+  await choose('Renombrar archivo')
+  // and from Options and the search
+  await press(page, 'm')
+  await expect(page.locator('.rows-window')).toBeVisible()
+  await press(page, 'Escape')
+  await expect(name).toHaveText(String(game))
+  await press(page, 'v')
+  await expect(page.locator('.keyboard')).toBeVisible()
+  await press(page, 'Escape')
+  await expect(name).toHaveText(String(game))
+})
+
+test('the search counts every result, draws the ones on screen and opens their sheet', async ({ page }) => {
+  const files = Array.from({ length: 300 }, (_, i) => `Mundo ${String(i).padStart(3, '0')} (USA).chd`)
+  await open(page, { keys: { scans: scans({ psx: files }) } })
+  await home(page)
+  await press(page, 'v')
+  await expect(page.locator('.keyboard')).toBeVisible()
+  for (const letter of ['M', 'U', 'N']) await page.locator('.keyboard button', { hasText: new RegExp(`^${letter}$`) }).click()
+  await expect(page.locator('.results h2')).toHaveText('300 resultados')
+  const cells = page.locator('.results .cell')
+  expect(await cells.count()).toBeLessThanOrEqual(35)
+  // to the results, some rows down
+  await press(page, 'ArrowRight', 9)
+  await press(page, 'ArrowDown', 6)
+  const focused = page.locator('.results .cell.focused .name')
+  const game = await focused.textContent()
+  await press(page, 'f')
+  await expect(page.locator('.cover-area')).toBeVisible()
+  await press(page, 'Escape')
+  await expect(focused).toHaveText(String(game))
+})
