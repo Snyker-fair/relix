@@ -41,6 +41,7 @@
 
   /** @param {Hint[]} common */
   export function hints(common) {
+    if (ROWS[index] === 'choose' && covers.pending.length === 0) return common
     return [{ button: /** @type {const} */ ('a'), label: ROWS[index] === 'choose' ? t('Elegir') : t('Buscar') }, ...common]
   }
 
@@ -120,7 +121,7 @@
         {:else if focused && !coverBusy}
           <PadButton name="a" size={30} /> {t('Buscar')}
         {:else if meta.full}
-          <span class="value on">{t('Completa')}</span>
+          <span class="value ok">{t('Completa')}</span>
         {:else if covers.results[id]}
           {timeAgo(covers.results[id].at, clock.now)}
         {:else}
@@ -158,7 +159,7 @@
         </span>
       </span>
       <span class="state">
-        {#if focused}
+        {#if focused && covers.pending.length > 0}
           <PadButton name="a" size={30} /> {t('Elegir')}
         {:else if covers.pending.length > 0}
           <span class="value on">{covers.pending.length}</span>

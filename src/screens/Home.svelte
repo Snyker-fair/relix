@@ -47,11 +47,15 @@
   let zone = $state('channels')
   let recentIndex = $state(0)
 
-  // The visible channels and, at the end, the die ("Surprise me") and the Options icon
-  const ids = $derived([...shelf.channels.map((c) => c.id), 'surprise', 'options'])
+  const emptyLibrary = $derived(library.all.length === 0)
+  // The visible channels and, at the end, the die ("Surprise me") and the Options icon.
+  // Without games there's nothing to pick at random, so there's no die
+  const ids = $derived([...shelf.channels.map((c) => c.id), ...(emptyLibrary ? [] : ['surprise']), 'options'])
   const index = $derived.by(() => {
     const found = focusedId ? ids.indexOf(focusedId) : -1
     if (found >= 0) return found
+    // Without games, Options says the first steps
+    if (emptyLibrary) return ids.length - 1
     // By default, the first console (not Favorites or Collections)
     const firstConsole = shelf.channels.findIndex((c) => c.id !== 'favorites' && c.id !== 'collections')
     return firstConsole >= 0 ? firstConsole : 0
@@ -66,7 +70,6 @@
   const surpriseFocused = $derived(zone === 'channels' && onSurpriseTile)
   /** The games you've never opened, for the die's chips */
   const unplayed = $derived(library.all.filter((g) => !library.playtime[g.id] && !library.lastPlayed[g.id]).length)
-  const emptyLibrary = $derived(library.all.length === 0)
   // Three games: that way "Continue playing" never reaches the hint bar. The last place
   // goes to one you gave hours to and haven't touched in a month (core/comeback.js),
   // a different one each day
@@ -112,7 +115,7 @@
     Math.floor((SHELF_WIDTH - (shelf.channels.length + 1) * SHELF_GAP) / (shelf.channels.length + 1.7)),
   )
   const sliding = $derived(fitTile < 150)
-  const tileSize = $derived(sliding ? 168 : Math.min(184, fitTile))
+  const tileSize = $derived(sliding ? 168 : Math.min(172, fitTile))
   const trackWidth = $derived(SHELF_PAD * 2 + shelf.channels.length * (tileSize + SHELF_GAP) + tileSize * 0.85 * 2 + SHELF_GAP)
   // The row shifts to leave the focused channel in the center (without going past the ends)
   const shelfOffset = $derived.by(() => {
@@ -288,20 +291,22 @@
       <span class="label">{ch.shortName}</span>
     </button>
   {/each}
-  <button
-    class="channel tool"
-    class:focused={surpriseFocused}
-    class:boot
-    style:--tint="var(--pop)"
-    style:--delay="{shelf.channels.length * 70}ms"
-    onmouseenter={() => ((zone = 'channels'), focusChannel(ids.length - 2))}
-    onclick={() => (sound.select(), onSurprise())}
-  >
-    <span class="tile round dice focus-ring" class:focused={surpriseFocused}>
-      <ChannelIcon id="dice" color="currentColor" size={Math.round(tileSize * 0.46)} />
-    </span>
-    <span class="label">{t('Sorpréndeme')}</span>
-  </button>
+  {#if !emptyLibrary}
+    <button
+      class="channel tool"
+      class:focused={surpriseFocused}
+      class:boot
+      style:--tint="var(--pop)"
+      style:--delay="{shelf.channels.length * 70}ms"
+      onmouseenter={() => ((zone = 'channels'), focusChannel(ids.length - 2))}
+      onclick={() => (sound.select(), onSurprise())}
+    >
+      <span class="tile round dice focus-ring" class:focused={surpriseFocused}>
+        <ChannelIcon id="dice" color="currentColor" size={Math.round(tileSize * 0.46)} />
+      </span>
+      <span class="label">{t('Sorpréndeme')}</span>
+    </button>
+  {/if}
   <button
     class="channel tool"
     class:focused={optionsFocused}
@@ -617,7 +622,8 @@
     background: var(--cloud);
     box-shadow: inset 0 -8px 0 rgb(var(--shadow) / 0.08);
   }
-  .tile.round.dice {
+  /* one class less than the focused tile's rule: a third one here took its ring away */
+  .tile.dice {
     background: var(--pop);
     color: var(--on-color);
     box-shadow: inset 0 -8px 0 rgb(0 0 0 / 0.12);

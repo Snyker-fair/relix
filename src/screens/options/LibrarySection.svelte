@@ -43,6 +43,8 @@
   /** @param {Hint[]} common */
   export function hints(common) {
     const id = ROWS[index]
+    // Nothing hidden: nothing to show again
+    if (id === 'hidden' && library.hiddenCount() === 0) return common
     const a = id === 'hidden' ? t('Mostrar') : id === 'rename' ? t('Revisar') : id === 'info' ? t('Buscar') : t('Escanear')
     return [{ button: /** @type {const} */ ('a'), label: a }, ...common]
   }

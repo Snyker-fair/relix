@@ -5,6 +5,8 @@
   let { name, size = 34 } = $props()
   /** @type {Record<string, string>} */
   const COLORS = { a: 'var(--btn-a)', b: 'var(--btn-b)', x: 'var(--btn-x)', y: 'var(--btn-y)' }
+  /** The letter: white, except on Y's yellow, where it couldn't be read */
+  const letter = $derived(name === 'y' ? '#3b2c00' : COLORS[name] ? '#ffffff' : 'var(--cloud)')
   const isBumper = $derived(name === 'lb' || name === 'rb')
   const isTrigger = $derived(name === 'lt' || name === 'rt')
   const isMenu = $derived(name === 'start')
@@ -33,7 +35,7 @@
   class:bumper={isBumper}
   class:trigger={isTrigger}
   style:--c={COLORS[name] ?? 'var(--ink)'}
-  style:--t={COLORS[name] ? '#ffffff' : 'var(--cloud)'}
+  style:--t={letter}
   style:--s="{size}px"
   aria-label={label}
 >
@@ -72,7 +74,7 @@
     height: var(--s);
     border-radius: 50%;
     background: var(--c);
-    /* white on A, B, X and Y; on the neutral ones (ink), the surface color */
+    /* white on A, B and X, dark on Y; on the neutral ones (ink), the surface color */
     color: var(--t);
     font-family: var(--font-display);
     font-weight: 800;

@@ -200,6 +200,83 @@ const scans = (files) => ({
   driveId: 'demo',
   systems: Object.fromEntries(Object.entries(files).map(([id, list]) => [id, { folder: id, files: list, scannedAt: Date.now() }])),
 })
+const CONSOLES = ['psx', 'ps2', 'psp', 'snes', 'n64', 'gba', 'gc', 'wiiu', 'n3ds', 'megadrive', 'dreamcast', 'xbox360']
+const NOTHING_PLAYED = { recent: [], lastPlayed: {}, playtime: {}, playDays: {} }
+
+test('names with a macron use the same font in every weight (Ōkami)', async ({ page }) => {
+  const errors = await open(page)
+  await home(page)
+  // If the font didn't have the letter, it would come from the fallback, and the two are as wide as each fallback
+  const widths = await page.evaluate(async () => {
+    /** @type {Record<string, number[]>} */
+    const found = {}
+    for (const [family, weights] of /** @type {Array<[string, number[]]>} */ ([['Baloo 2', [700, 800]], ['Nunito', [400, 700]]])) {
+      for (const weight of weights) {
+        await document.fonts.load(`${weight} 80px "${family}"`, 'Ō')
+        found[`${family} ${weight}`] = ['monospace', 'serif'].map((fallback) => {
+          const probe = document.createElement('span')
+          probe.style.cssText = `position:absolute;font:${weight} 80px "${family}",${fallback}`
+          probe.textContent = 'ŌŁŠ'
+          document.body.append(probe)
+          const { width } = probe.getBoundingClientRect()
+          probe.remove()
+          return width
+        })
+      }
+    }
+    return found
+  })
+  for (const [font, [a, b]] of Object.entries(widths)) expect(a, font).toBeCloseTo(b, 1)
+  expect(errors).toEqual([])
+})
+
+test('the die gets its focus ring like the consoles', async ({ page }) => {
+  await open(page)
+  await home(page)
+  await press(page, 'ArrowRight', 18)
+  await press(page, 'ArrowLeft')
+  const die = page.locator('.tile.dice.focused')
+  await expect(die).toBeVisible()
+  await page.waitForTimeout(400)
+  expect(await die.evaluate((el) => getComputedStyle(el).boxShadow)).toMatch(/0px 0px 0px 15px/)
+})
+
+test('without games, the home screen opens on what to do first', async ({ page }) => {
+  const errors = await open(page, {
+    userData: NOTHING_PLAYED,
+    keys: { scans: scans(Object.fromEntries(CONSOLES.map((id) => [id, []]))) },
+  })
+  await expect(page.locator('.hero h1')).toHaveText('Aún no hay juegos')
+  await expect(page.locator('.tile.dice')).toHaveCount(0)
+  expect(errors).toEqual([])
+})
+
+test('a long name without spaces stays inside its panel', async ({ page }) => {
+  await open(page, { keys: { scans: scans({ psx: ['Supercalifragilisticoespialidoso_sin_ningun_espacio_en_el_nombre.chd'] }) } })
+  await home(page)
+  await press(page, 'Enter')
+  const panel = await box(page.locator('.detail'))
+  const name = page.locator('.detail h1')
+  await expect(name).toContainText('Supercali')
+  // the text itself, not its box: a word can run out of it
+  const right = await name.evaluate((el) => {
+    const range = document.createRange()
+    range.selectNodeContents(el)
+    return range.getBoundingClientRect().right
+  })
+  expect(right).toBeLessThanOrEqual(panel.x + panel.width)
+})
+
+test('the game menu shows all its options at once, also sorting and filtering', async ({ page }) => {
+  await open(page)
+  await home(page)
+  await press(page, 'Enter')
+  await expect(page.locator('.cell.focused')).toBeVisible()
+  await press(page, 'y')
+  const list = page.locator('aside.sheet .items')
+  await expect(list).toContainText('Filtrar')
+  expect(await list.evaluate((el) => el.scrollHeight - el.clientHeight)).toBeLessThanOrEqual(0)
+})
 
 test('coming back from what a game opens, the focus is still on that game', async ({ page }) => {
   await open(page)
@@ -256,13 +333,12 @@ test('the search counts every result, draws the ones on screen and opens their s
   await expect(focused).toHaveText(String(game))
 })
 
-test('the game menu shows all its options at once, also sorting and filtering', async ({ page }) => {
-  await open(page)
-  await home(page)
-  await press(page, 'Enter')
-  await expect(page.locator('.cell.focused')).toBeVisible()
-  await press(page, 'y')
-  const list = page.locator('aside.sheet .items')
-  await expect(list).toContainText('Filtrar')
-  expect(await list.evaluate((el) => el.scrollHeight - el.clientHeight)).toBeLessThanOrEqual(0)
+test("the welcome's main button doesn't cover the steps", async ({ page }) => {
+  const settings = { theme: 'light', language: 'es', screensaverMinutes: 0 }
+  await open(page, { settings })
+  await expect(page.locator('.cards .card')).toHaveCount(5)
+  await page.waitForTimeout(600) // its entrance
+  const last = await box(page.locator('.cards .card').last())
+  const main = await box(page.locator('.primary'))
+  expect(main.y - RING).toBeGreaterThanOrEqual(last.y + last.height)
 })

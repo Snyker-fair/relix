@@ -698,13 +698,14 @@
     margin: 0;
     padding: 0;
     display: grid;
-    gap: 24px;
+    gap: 20px;
   }
+  /* five of them leave room for the main button and its ring below */
   .card {
     display: flex;
     align-items: center;
     gap: 22px;
-    height: 120px;
+    height: 112px;
     padding: 0 30px 0 22px;
     border-radius: 34px;
     background: var(--cloud);

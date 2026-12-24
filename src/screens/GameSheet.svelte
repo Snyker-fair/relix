@@ -493,4 +493,9 @@
       scroll-behavior: auto;
     }
   }
+  @keyframes bob {
+    from {
+      transform: scale(0.92);
+    }
+  }
 </style>

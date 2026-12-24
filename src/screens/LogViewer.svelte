@@ -310,6 +310,8 @@
     color: var(--cloud);
   }
   .text {
+    /* always the wide column: a loose line (part of a long error) has no date or kind */
+    grid-column: 3;
     font-size: 22px;
     line-height: 1.4;
     overflow-wrap: anywhere;

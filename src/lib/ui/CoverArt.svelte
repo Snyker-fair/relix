@@ -145,6 +145,7 @@
     font-weight: 800;
     line-height: 1;
     letter-spacing: -0.01em;
+    text-align: left;
     text-wrap: balance;
   }
 </style>
