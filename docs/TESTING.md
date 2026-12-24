@@ -419,8 +419,8 @@ the USB drive a game ES-DE hasn't scraped (it has no description in Relix).
 - [ ] On the PC, in ES-DE, choose an alternative emulator for a whole console (**Other
       settings → Alternative emulators**) and copy its `gamelist.xml` to the USB drive:
       Relix opens and that console shows its names and descriptions.
-- [ ] Break another `gamelist.xml` (delete its last line): Relix opens, a notice names
-      the console and its games show their file names.
+- [ ] Break another `gamelist.xml` (delete its last line): Relix opens, the first
+      notice names the console and its games show their file names.
 - [ ] Open a game pressing **A** several times quickly, play for more than 1 minute and
       quit: the "N min played" notice shows up.
 - [ ] Open a game and press **B** right away: either Relix stays and the emulator doesn't

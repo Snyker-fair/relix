@@ -162,15 +162,12 @@
     untrack(() => library.status === 'ready' && library.reloadDemoGamelists())
   })
 
-  // A console's gamelist.xml that can't be read: its games are there anyway, by their file names
+  // A console's gamelist.xml that can't be read is logged; the notice goes with the
+  // ones when Relix opens (lib/ui/startup.js)
   $effect(() => {
-    const broken = Object.entries(library.gamelistErrors)
-    if (library.status !== 'ready' || broken.length === 0) return
-    untrack(() => {
-      for (const [, error] of broken) diagnostics.log('error', error)
-      const names = broken.map(([id]) => getPlatform(id)?.shortName ?? id).join(', ')
-      toasts.queue([t('No pude leer los datos de ES-DE de {consoles}: sus juegos salen con el nombre del archivo.', { consoles: names })])
-    })
+    const errors = Object.values(library.gamelistErrors)
+    if (library.status !== 'ready') return
+    untrack(() => errors.forEach((error) => diagnostics.log('error', error)))
   })
 
   // No USB drive (or no roms folder): what the loading screen said is logged

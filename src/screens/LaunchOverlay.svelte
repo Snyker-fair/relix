@@ -19,8 +19,11 @@
   $effect(() =>
     pushHandler((action) => {
       // Only B, the one the bar shows: A is the button that opened the game, and
-      // pressing it twice would cancel it
-      if (action === 'b' && onClose()) sound.back()
+      // pressing it twice would cancel it. While the Xbox switches to the emulator B
+      // can't close it: the sound says the button was heard
+      if (action !== 'b') return
+      if (onClose()) sound.back()
+      else sound.error()
     }),
   )
   // On the Xbox, Relix stays in the background while the emulator runs and the
