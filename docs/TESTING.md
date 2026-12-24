@@ -417,3 +417,19 @@ the USB drive a game ES-DE hasn't scraped (it has no description in Relix).
 
 If something fails, the **If something fails** table in
 [`shell/README.md`](../shell/README.md) has the most common causes.
+
+## 1.5.1
+- [ ] On the PC, in ES-DE, choose an alternative emulator for a whole console (**Other
+      settings → Alternative emulators**) and copy its `gamelist.xml` to the USB drive:
+      Relix opens and that console shows its names and descriptions.
+- [ ] Break another `gamelist.xml` (delete its last line): Relix opens, a notice names
+      the console and its games show their file names.
+- [ ] Open a game pressing **A** several times quickly, play for more than 1 minute and
+      quit: the "N min played" notice shows up.
+- [ ] Open a game and press **B** right away: either Relix stays and the emulator doesn't
+      open, or it opens and its time counts. Never both.
+- [ ] A console with more than 5,000 files (PS1 games with their `.bin` tracks): after
+      scanning, no games are missing.
+- [ ] Collections, covers, thumbnails, *Find info…* and *Rename file…* still save (they all
+      write in a new way), and no `.tmp` files are left on the USB drive.
+- [ ] After renaming a game, `gamelist.xml.relix-backup` is ES-DE's original.
