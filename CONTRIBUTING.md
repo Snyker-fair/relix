@@ -51,6 +51,7 @@ How to build it, try it on the Xbox and release a version is in
   npm test                # logic and translations
   node scripts/i18n.mjs   # no text without English, nothing left over in en.js
   npm run e2e             # the interface in Chromium (once: npx playwright install chromium)
+  dotnet test shell/RelixShell.Tests   # the shell's logic, if you changed the C# (.NET 8 SDK)
   ```
 - **Texts** are written in Spanish inside `t()` and translated in
   `src/lib/i18n/en.js` (see *Translations* in the README).

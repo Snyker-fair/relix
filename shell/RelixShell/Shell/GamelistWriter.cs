@@ -7,7 +7,7 @@ using Windows.Storage;
 namespace RelixShell
 {
     /// <summary>
-    /// Saves a console's ES-DE gamelist.xml (Y › Find info…). The interface merges the
+    /// Saves a console's ES-DE gamelist.xml (Y › Find info… and Y › Rename file…). The interface merges the
     /// new information into the text (src/lib/core/gameInfo.js › mergeGameInfo); here
     /// it's only written, safely:
     ///
@@ -45,15 +45,21 @@ namespace RelixShell
             }
             StorageFolder folder = await CoverService.CreateFoldersAsync(drive, Path.GetFileName(paths.EsdeRoot), "gamelists", system);
 
+            await ReplaceAsync(folder, text);
+        }
+
+        /// <summary>
+        /// Replaces the gamelist.xml in a folder. Everything in Relix that changes one goes
+        /// through here (RomRenamer too), so the backup is always ES-DE's original.
+        /// </summary>
+        internal static async Task ReplaceAsync(StorageFolder folder, string text)
+        {
             if (await folder.TryGetItemAsync("gamelist.xml") is StorageFile current
                 && await folder.TryGetItemAsync(BackupName) == null)
             {
                 await current.CopyAsync(folder, BackupName, NameCollisionOption.FailIfExists);
             }
-
-            StorageFile temp = await folder.CreateFileAsync("gamelist.xml.tmp", CreationCollisionOption.ReplaceExisting);
-            await FileIO.WriteTextAsync(temp, text);
-            await temp.RenameAsync("gamelist.xml", NameCollisionOption.ReplaceExisting);
+            await SafeFile.WriteTextAsync(folder, "gamelist.xml", text);
         }
     }
 }

@@ -30,6 +30,13 @@ namespace RelixShell
         private readonly GamepadInput gamepad = new GamepadInput();
         private readonly CoverService covers = new CoverService();
         private LocalServer server;
+
+        /// <summary>The browser inside Web; null until it starts and while it's replaced.</summary>
+        private CoreWebView2 core;
+
+        /// <summary>Three crashes in a minute and it stops loading the interface again.</summary>
+        private readonly RecoveryLimit recovery = new RecoveryLimit(3, TimeSpan.FromMinutes(1));
+
         private LibraryPaths paths;
 
         public MainPage()
@@ -39,7 +46,7 @@ namespace RelixShell
             // The theme background the interface had last time (see SavedBackground)
             Background = new SolidColorBrush(ParseColor(SavedBackground()));
 
-            gamepad.ActionPressed += action => SendEvent("input", action);
+            gamepad.ActionPressed += OnAction;
 
             // On Xbox, B is also "back" for the system. We mark it as
             // handled so it doesn't take you out of Relix; the interface still gets the B.
@@ -68,36 +75,147 @@ namespace RelixShell
 #endif
             Environment.SetEnvironmentVariable("WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS", browserArguments);
 
-            await Web.EnsureCoreWebView2Async();
-            CoreWebView2 core = Web.CoreWebView2;
-            core.Settings.AreDefaultContextMenusEnabled = false;
-            core.Settings.IsZoomControlEnabled = false;
-            core.Settings.IsStatusBarEnabled = false;
-
-            server = new LocalServer(core, () => paths, covers);
-            core.WebMessageReceived += OnWebMessage;
-
             // Near the limit, WebView2 lets go of what it keeps (see OnMemoryLevelChanged)
             MemoryManager.AppMemoryUsageIncreased += (source, args) => OnMemoryLevelChanged();
             MemoryManager.AppMemoryUsageDecreased += (source, args) => OnMemoryLevelChanged();
 
-            // If the process that draws the web page crashes, the interface loads again.
-            core.ProcessFailed += (s, failure) =>
-            {
-                if (failure.ProcessFailedKind == CoreWebView2ProcessFailedKind.RenderProcessExited)
-                {
-                    // The interface doesn't get to log it: the shell does
-                    var ignored = DiagnosticLog.AppendAsync(paths, new[]
-                    {
-                        LogLine("ERROR", Text.Pick(
-                            "La interfaz se cerró sola (" + failure.ProcessFailedKind + ") y se volvió a cargar",
-                            "The interface closed on its own (" + failure.ProcessFailedKind + ") and was reloaded")),
-                    });
-                    core.Navigate(Origin + "/index.html");
-                }
-            };
+            await StartWebAsync();
+        }
 
-            core.Navigate(Origin + "/index.html");
+        // ── The WebView2 and its crashes ────────────────────────────────────
+
+        /// <summary>Starts the browser inside Web and loads the interface.</summary>
+        private async Task StartWebAsync()
+        {
+            try
+            {
+                await Web.EnsureCoreWebView2Async();
+                core = Web.CoreWebView2;
+                if (core == null)
+                {
+                    throw new InvalidOperationException(Text.Pick("WebView2 no se inició.", "WebView2 didn't start."));
+                }
+                core.Settings.AreDefaultContextMenusEnabled = false;
+                core.Settings.IsZoomControlEnabled = false;
+                core.Settings.IsStatusBarEnabled = false;
+
+                server = new LocalServer(core, () => paths, covers);
+                core.WebMessageReceived += OnWebMessage;
+                core.ProcessFailed += OnProcessFailed;
+                core.Navigate(Origin + "/index.html");
+            }
+            catch (Exception ex)
+            {
+                ShowProblem(ex.Message);
+            }
+        }
+
+        /// <summary>
+        /// A browser process crashed. If it was the one that draws the page, the interface
+        /// loads again. If it was the main one, the control is useless from then on and it
+        /// takes a new one. The others (the graphics one, say) WebView2 starts again by itself.
+        /// </summary>
+        private void OnProcessFailed(CoreWebView2 sender, CoreWebView2ProcessFailedEventArgs failure)
+        {
+            CoreWebView2ProcessFailedKind kind = failure.ProcessFailedKind;
+            if (kind != CoreWebView2ProcessFailedKind.RenderProcessExited
+                && kind != CoreWebView2ProcessFailedKind.BrowserProcessExited)
+            {
+                return;
+            }
+            // Outside the event: the control can't be closed while it's reporting its own crash
+            _ = Dispatcher.RunAsync(CoreDispatcherPriority.Normal, async () =>
+            {
+                if (sender != core)
+                {
+                    return; // from a control that was already replaced
+                }
+                bool again = recovery.TryAgain(DateTimeOffset.Now);
+                // The interface doesn't get to log it: the shell does
+                var ignored = DiagnosticLog.AppendAsync(paths, new[]
+                {
+                    LogLine("ERROR", again
+                        ? Text.Pick(
+                            "La interfaz se cerró sola (" + kind + ") y se volvió a cargar",
+                            "The interface closed on its own (" + kind + ") and was reloaded")
+                        : Text.Pick(
+                            "La interfaz se cerró sola (" + kind + ") demasiadas veces seguidas",
+                            "The interface closed on its own (" + kind + ") too many times in a row")),
+                });
+                if (!again)
+                {
+                    ShowProblem(kind.ToString());
+                }
+                else if (kind == CoreWebView2ProcessFailedKind.BrowserProcessExited)
+                {
+                    await RestartWebAsync();
+                }
+                else
+                {
+                    try
+                    {
+                        core.Navigate(Origin + "/index.html");
+                    }
+                    catch (Exception ex)
+                    {
+                        ShowProblem(ex.Message);
+                    }
+                }
+            });
+        }
+
+        /// <summary>Changes the WebView2 for a new one and loads the interface in it.</summary>
+        private async Task RestartWebAsync()
+        {
+            core = null;
+            server = null;
+            memorySaving = false;
+            Root.Children.Remove(Web);
+            try
+            {
+                Web.Close();
+            }
+            catch (Exception)
+            {
+                // Its browser is already gone
+            }
+
+            // The same as the one in MainPage.xaml
+            Web = new Microsoft.UI.Xaml.Controls.WebView2 { IsTabStop = false, RequiresPointer = RequiresPointer.Never };
+            Web.GotFocus += OnWebGotFocus;
+            Root.Children.Insert(0, Web);
+            Problem.Visibility = Visibility.Collapsed;
+            Focus(FocusState.Programmatic);
+            await StartWebAsync();
+        }
+
+        /// <summary>
+        /// The interface can't be shown: without this it would be an empty screen. It's
+        /// plain XAML because there's no browser to draw it; A tries again.
+        /// </summary>
+        private void ShowProblem(string detail)
+        {
+            ProblemText.Text = Text.Pick(
+                "Relix no pudo mostrar su interfaz.\n\nPresiona A para volver a intentarlo. Si sigue igual, cierra Relix en Dev Home y ábrelo de nuevo. Tus datos están a salvo en el USB.",
+                "Relix couldn't show its interface.\n\nPress A to try again. If it stays the same, quit Relix in Dev Home and open it again. Your data is safe on the USB drive.")
+                + "\n\n" + detail;
+            Problem.Visibility = Visibility.Visible;
+            // The interface is the one that says when to start reading the controller, and it may not have opened
+            gamepad.Start();
+        }
+
+        /// <summary>A controller button: to the interface or, if it can't be shown, A tries again.</summary>
+        private async void OnAction(string action)
+        {
+            if (Problem.Visibility != Visibility.Visible)
+            {
+                SendEvent("input", action);
+            }
+            else if (action == "a")
+            {
+                recovery.Reset();
+                await RestartWebAsync();
+            }
         }
 
         // ── Diagnostic log (E:\relix\log.txt) ───────────────────────────────
@@ -394,14 +512,26 @@ namespace RelixShell
             await EnsurePathsAsync(refresh: true);
 
             var gamelists = new JsonObject();
+            var gamelistErrors = new JsonObject();
             // Each console arrives as { id: "psx", folders: ["psx", "ps1", "playstation"] }
             List<string> systemIds = SystemIds(payload);
             foreach (string id in systemIds)
             {
-                string xml = await LibraryReader.ReadGamelistAsync(paths, id);
-                if (xml != null)
+                try
                 {
-                    gamelists.SetNamedValue(id, JsonValue.CreateStringValue(xml));
+                    string xml = await LibraryReader.ReadGamelistAsync(paths, id);
+                    if (xml != null)
+                    {
+                        gamelists.SetNamedValue(id, JsonValue.CreateStringValue(xml));
+                    }
+                }
+                catch (Exception ex)
+                {
+                    // They're optional: one that can't be read (another encoding, a damaged
+                    // file) doesn't take the library down. The interface says which one.
+                    gamelistErrors.SetNamedValue(id, JsonValue.CreateStringValue(Text.Pick(
+                        "No pude leer el gamelist.xml de \"" + id + "\": ",
+                        "I couldn't read the gamelist.xml for \"" + id + "\": ") + ex.Message));
                 }
             }
 
@@ -412,6 +542,7 @@ namespace RelixShell
             result.SetNamedValue("mediaBase", JsonValue.CreateStringValue(Origin + "/media"));
             result.SetNamedValue("thumbBase", JsonValue.CreateStringValue(Origin + "/thumb"));
             result.SetNamedValue("gamelists", gamelists);
+            result.SetNamedValue("gamelistErrors", gamelistErrors);
             result.SetNamedValue("covers", await ListCoversAsync(systemIds));
             return result;
         }
@@ -599,9 +730,16 @@ namespace RelixShell
                     folderNames.Add(id);
                 }
 
+                // Which files are games (an interface from before 1.5.1 doesn't say: every file)
+                var extensions = new List<string>();
+                foreach (IJsonValue extension in system.GetNamedArray("extensions", new JsonArray()))
+                {
+                    extensions.Add(extension.GetString());
+                }
+
                 // No folder for that console: it's reported empty, with the first accepted name
-                RomFolder scan = await LibraryReader.ScanRomsAsync(paths, folderNames)
-                    ?? new RomFolder(folderNames[0], new List<string>());
+                RomFolder scan = await LibraryReader.ScanRomsAsync(paths, folderNames, extensions)
+                    ?? new RomFolder(folderNames[0], new List<string>(), truncated: false);
 
                 var files = new JsonArray();
                 foreach (string file in scan.Files)
@@ -611,6 +749,7 @@ namespace RelixShell
                 var entry = new JsonObject();
                 entry.SetNamedValue("folder", JsonValue.CreateStringValue(scan.Folder));
                 entry.SetNamedValue("files", files);
+                entry.SetNamedValue("truncated", JsonValue.CreateBooleanValue(scan.Truncated));
                 roms.SetNamedValue(id, entry);
             }
 
@@ -736,7 +875,6 @@ namespace RelixShell
             bool high = MemoryManager.AppMemoryUsageLevel >= AppMemoryUsageLevel.High;
             _ = Dispatcher.RunAsync(CoreDispatcherPriority.Normal, () =>
             {
-                CoreWebView2 core = Web.CoreWebView2;
                 if (core == null || high == memorySaving) return;
                 memorySaving = high;
                 try
@@ -767,7 +905,14 @@ namespace RelixShell
 
         private void Post(JsonObject message)
         {
-            Web.CoreWebView2?.PostWebMessageAsJson(message.Stringify());
+            try
+            {
+                core?.PostWebMessageAsJson(message.Stringify());
+            }
+            catch (Exception)
+            {
+                // The browser just crashed: OnProcessFailed loads the interface again
+            }
         }
     }
 }

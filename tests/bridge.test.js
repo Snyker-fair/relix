@@ -53,7 +53,7 @@ describe('bridge with the Xbox shell', () => {
   it('scans only the consoles asked for, with their folder names', async () => {
     const pending = bridge.scanRoms(['ps2'])
     const msg = shell.sent.at(-1)
-    expect(msg).toMatchObject({ type: 'scanRoms', payload: { systems: [{ id: 'ps2', folders: ['ps2', 'playstation2'] }] } })
+    expect(msg).toMatchObject({ type: 'scanRoms', payload: { systems: [{ id: 'ps2', folders: ['ps2', 'playstation2'], extensions: expect.arrayContaining(['iso', 'chd']) }] } })
     shell.emit({ id: msg.id, ok: true, result: { roms: { ps2: { folder: 'ps2', files: ['Okami (USA).chd'] } } } })
     await expect(pending).resolves.toEqual({ ps2: { folder: 'ps2', files: ['Okami (USA).chd'] } })
   })

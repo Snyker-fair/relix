@@ -21,9 +21,11 @@ RelixShell/
   App.xaml(.cs)           startup, no mouse mode, coming back from the emulator (relix:)
   MainPage.xaml(.cs)      the WebView2 and the messages with the interface
   Shell/                  the real work (see the table)
+  Pure/                   the logic that doesn't need the Xbox, tested by RelixShell.Tests
   Assets/                 app icons (made by brand/build-assets.py)
   Properties/             AssemblyInfo and .NET Native directives
   ui/                     the built interface: `npm run build:shell` copies it (Git ignores it)
+RelixShell.Tests/         tests for Pure/, on any PC: `dotnet test shell/RelixShell.Tests`
 ```
 
 | File in `Shell/` | What it does |
@@ -34,10 +36,20 @@ RelixShell/
 | `CoverService.cs` | Downloads covers and screenshots from libretro, makes the thumbnails, lists what's in `downloaded_media` |
 | `CollectionStore.cs` | Reads and saves collections in `ES-DE\collections` |
 | `UserDataStore.cs` | Saves your data in `relix\data.json`, with the previous copy and daily backups |
+| `SafeFile.cs` | Writes a file through a temporary one, so it's never left half-written. Everything that saves on the USB drive uses it |
 | `LegacyFileNames.cs` | Renames the Spanish file names of drives used with Relix 1.0.0 |
 | `SystemCheck.cs` | Checks permissions, space, folders, BIOS files and internet (Options › Checkup) |
 | `DiagnosticLog.cs` | Writes and reads the diagnostic log (`relix\log.txt`) |
 | `Text.cs` | The language of the shell's messages: the same as the interface's |
+
+| File in `Pure/` | What it does |
+|---|---|
+| `FileList.cs` | The files found in a folder, only the wanted ones and with a cap that says when it was reached |
+| `RenameRules.cs` | Which names are accepted, which files are saves and how `gamelist.xml` changes when renaming |
+| `RecoveryLimit.cs` | How many times in a row the interface loads again after a crash |
+
+A new file in `Shell/` or `Pure/` has to be added to `RelixShell.csproj`: UWP projects list
+their files one by one.
 
 ### Why the controller is read in C#
 

@@ -1,0 +1,24 @@
+# Every Monday Dependabot looks for new versions of the dependencies and opens a
+# pull request, one for each group, that the tests check like any other.
+# Security fixes come on their own as soon as they exist, if Settings › Advanced
+# Security › Dependabot security updates is on.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: build(deps)
+    groups:
+      npm:
+        update-types: [minor, patch]
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: ci(deps)
+    groups:
+      actions:
+        patterns: ['*']

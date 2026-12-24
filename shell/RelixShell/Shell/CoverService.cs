@@ -5,6 +5,7 @@ using System.Net.Http;
 using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
+using Windows.ApplicationModel;
 using Windows.Foundation;
 using Windows.Graphics.Imaging;
 using Windows.Storage;
@@ -92,7 +93,8 @@ namespace RelixShell
         private static HttpClient CreateClient()
         {
             var client = new HttpClient { Timeout = TimeSpan.FromSeconds(60) };
-            client.DefaultRequestHeaders.UserAgent.ParseAdd("Relix/0.3");
+            PackageVersion version = Package.Current.Id.Version;
+            client.DefaultRequestHeaders.UserAgent.ParseAdd("Relix/" + version.Major + "." + version.Minor + "." + version.Build);
             return client;
         }
 
@@ -130,8 +132,7 @@ namespace RelixShell
 
                 try
                 {
-                    StorageFile file = await lists.CreateFileAsync(fileName, CreationCollisionOption.ReplaceExisting);
-                    await FileIO.WriteTextAsync(file, string.Join("\n", names));
+                    await SafeFile.WriteTextAsync(lists, fileName, string.Join("\n", names));
                 }
                 catch (Exception)
                 {
@@ -268,7 +269,10 @@ namespace RelixShell
             StorageFolder folder = await CreateFoldersAsync(covers, SubArray(parts, 0, parts.Length - 1));
             string stem = parts[parts.Length - 1];
 
-            // A single image per game: the ones in another format go (e.g. a .jpg from ES-DE)
+            await SafeFile.WriteBytesAsync(folder, stem + ".png", bytes);
+
+            // A single image per game: the ones in another format go (e.g. a .jpg from
+            // ES-DE), once the new one is complete
             foreach (string extension in ImageExtensions)
             {
                 if (extension != ".png" && await folder.TryGetItemAsync(stem + extension) is StorageFile old)
@@ -276,9 +280,6 @@ namespace RelixShell
                     await old.DeleteAsync();
                 }
             }
-
-            StorageFile file = await folder.CreateFileAsync(stem + ".png", CreationCollisionOption.ReplaceExisting);
-            await FileIO.WriteBytesAsync(file, bytes);
 
             if (kind == "covers")
             {
@@ -342,17 +343,9 @@ namespace RelixShell
                 return found;
             }
 
-            string[] extensions = type == "videos" ? VideoExtensions : ImageExtensions;
-            var files = new List<string>();
+            var files = new FileList(type == "videos" ? VideoExtensions : ImageExtensions);
             await LibraryReader.CollectFilesAsync(folder, "", 0, files);
-            foreach (string file in files)
-            {
-                if (Array.IndexOf(extensions, Path.GetExtension(file).ToLowerInvariant()) >= 0)
-                {
-                    found.Add(file);
-                }
-            }
-            return found;
+            return files.Files;
         }
 
         // ── Thumbnails ──────────────────────────────────────────────────────
@@ -416,17 +409,8 @@ namespace RelixShell
             await thumbGate.WaitAsync();
             try
             {
-                StorageFile thumb = await folder.CreateFileAsync(name, CreationCollisionOption.ReplaceExisting);
-                try
-                {
-                    await WriteThumbnailAsync(original, thumb);
-                    return thumb;
-                }
-                catch (Exception)
-                {
-                    await thumb.DeleteAsync(); // so no half-made thumbnail is left behind
-                    throw;
-                }
+                // A thumbnail that exists is taken as good: it only gets its name once it's complete
+                return await SafeFile.WriteAsync(folder, name, thumb => WriteThumbnailAsync(original, thumb));
             }
             finally
             {

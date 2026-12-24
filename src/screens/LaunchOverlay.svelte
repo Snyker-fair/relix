@@ -8,8 +8,9 @@
   import { sound } from '../lib/ui/sound.js'
 
   /**
-   * @type {{ game: any, uri: string, emulatorName: string, note?: string, onClose: () => void }}
+   * @type {{ game: any, uri: string, emulatorName: string, note?: string, onClose: () => boolean }}
    *   note: something to know before playing (how to change discs, for a game on several)
+   *   onClose: whether it closed (not while the Xbox is switching to the emulator)
    */
   let { game, uri, emulatorName, note = '', onClose } = $props()
 
@@ -17,10 +18,12 @@
 
   $effect(() =>
     pushHandler((action) => {
-      if (action === 'b' || action === 'a') {
-        sound.back()
-        onClose()
-      }
+      // Only B, the one the bar shows: A is the button that opened the game, and
+      // pressing it twice would cancel it. While the Xbox switches to the emulator B
+      // can't close it: the sound says the button was heard
+      if (action !== 'b') return
+      if (onClose()) sound.back()
+      else sound.error()
     }),
   )
   // On the Xbox, Relix stays in the background while the emulator runs and the
