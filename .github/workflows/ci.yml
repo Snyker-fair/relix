@@ -1,7 +1,7 @@
 # Tests and interface builds on every change: the types (svelte-check, from the
 # JSDoc), the logic tests (vitest), that en.js has every text in English (and
 # nothing the code no longer has), and that both builds (the app's and the
-# self-contained demo) come out without errors.
+# self-contained demo) come out without errors. And the shell's logic tests (C#).
 name: Tests
 
 on:
@@ -30,6 +30,17 @@ jobs:
         run: node scripts/i18n.mjs
       - run: npm run build
       - run: npm run build:single
+
+  shell:
+    # The C# that doesn't need the Xbox (shell/RelixShell/Pure). Building the whole
+    # shell needs Windows and takes longer: release.yml does it, when it changes
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 8.0.x
+      - run: dotnet test shell/RelixShell.Tests
 
   ui:
     # The smoke tests (tests/e2e): the demo in Chromium, at the TV's size, driven
