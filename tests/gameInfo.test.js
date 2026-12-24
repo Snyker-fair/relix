@@ -380,6 +380,14 @@ describe("writing in ES-DE's gamelist", () => {
     expect(game).toMatchObject({ description: 'A & B <3 $& $1', genre: 'Aventura', year: 2006, favorite: true })
   })
 
+  it('opens a list without games to add them, next to an alternative emulator', () => {
+    const alternative = '<?xml version="1.0"?>\n<alternativeEmulator>\n\t<label>X</label>\n</alternativeEmulator>\n'
+    const { xml, changed } = mergeGameInfo(`${alternative}<gameList />\n`, [{ path: 'Ico.chd', name: 'Ico', info: { desc: 'A castle' } }])
+    expect(changed).toBe(1)
+    expect(xml.startsWith(alternative)).toBe(true)
+    expect(parseGamelist(xml, 'ps2')).toMatchObject([{ name: 'Ico', description: 'A castle' }])
+  })
+
   it('a game without an entry gets one, with its name; nothing to add changes nothing', () => {
     const { xml, changed } = mergeGameInfo(GAMELIST, [
       { path: 'Sub/Ico & Co (USA).chd', name: 'Ico & Co', info: { desc: 'Two\n\nparagraphs', genre: 'Action' } },

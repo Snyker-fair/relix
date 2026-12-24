@@ -405,6 +405,10 @@ export default {
   'El shell no respondió.': "The shell didn't answer.",
   'El shell no respondió a tiempo.': "The shell didn't answer in time.",
   'El gamelist.xml de "{system}" no es un XML válido.': "The gamelist.xml for \"{system}\" isn't valid XML.",
+  'No pude leer los datos de ES-DE de {consoles}: sus juegos salen con el nombre del archivo.':
+    "I couldn't read ES-DE's data for {consoles}: their games show their file names.",
+  'Hay demasiados archivos: Relix muestra {games} y faltan otros':
+    'Too many files: Relix shows {games} and some are missing',
   'Canadá': 'Canada',
   'Mundial': 'World',
   'España': 'Spain',

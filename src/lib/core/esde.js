@@ -93,6 +93,13 @@ export function titleFolderIndex(relPath) {
 }
 
 /**
+ * The <gameList> element alone. With an alternative emulator set for a whole console,
+ * ES-DE writes <alternativeEmulator> NEXT TO <gameList>: two root elements, which
+ * isn't valid XML, so the parser would reject the whole file.
+ */
+const GAME_LIST = /<gameList(?:\s[^>]*)?(?:\/>|>[\s\S]*<\/gameList>)/
+
+/**
  * Reads an ES-DE gamelist.xml.
  * @param {string} xml
  * @param {string} system  the system's id (psx, ps2...)
@@ -101,7 +108,7 @@ export function titleFolderIndex(relPath) {
  * @returns {Game[]}
  */
 export function parseGamelist(xml, system, { includeHidden = false } = {}) {
-  const doc = new DOMParser().parseFromString(xml, 'application/xml')
+  const doc = new DOMParser().parseFromString(GAME_LIST.exec(xml)?.[0] ?? xml, 'application/xml')
   if (doc.getElementsByTagName('parsererror').length > 0) {
     throw new Error(t('El gamelist.xml de "{system}" no es un XML válido.', { system }))
   }

@@ -36,6 +36,13 @@ describe('parseGamelist', () => {
     expect(g.name).toBe('Sin Nombre (USA)')
   })
 
+  it('reads the gamelist of a console with an alternative emulator (ES-DE writes two root elements)', () => {
+    const alternative = '<?xml version="1.0"?>\n<alternativeEmulator>\n\t<label>DuckStation (Standalone)</label>\n</alternativeEmulator>\n'
+    const [g] = parseGamelist(`${alternative}<gameList>\n<game><path>./Okami (USA).chd</path><name>Ōkami</name></game>\n</gameList>\n`, 'ps2')
+    expect(g.name).toBe('Ōkami')
+    expect(parseGamelist(`${alternative}<gameList />\n`, 'ps2')).toEqual([])
+  })
+
   it('rejects broken XML with a message that names the system', () => {
     expect(() => parseGamelist('<gameList><game>', 'ps2')).toThrow(/ps2/)
   })

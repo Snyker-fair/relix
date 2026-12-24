@@ -19,6 +19,17 @@ const DRIVE = 'dataDrive'
 /** The date (savedAt) of the last data.json the app wrote or read */
 const SYNCED_AT = 'dataSyncedAt'
 
+/** Each console's scanned files: by far the biggest key, and scanning makes it again */
+export const SCANS_KEY = 'scans'
+
+/**
+ * What didn't fit in localStorage (or there's none), as JSON. Reading goes through
+ * here first: that way the backup on the USB drive always has the latest, and never
+ * the old value that stayed in localStorage.
+ * @type {Map<string, string>}
+ */
+const unsaved = new Map()
+
 /** @type {((key: string) => void) | null} */
 let onSyncedChange = null
 /** @type {Set<() => void>} */
@@ -32,7 +43,7 @@ const onReplacedFns = new Set()
  */
 export function load(key, fallback) {
   try {
-    const raw = localStorage.getItem(PREFIX + key)
+    const raw = unsaved.get(key) ?? localStorage.getItem(PREFIX + key)
     return raw === null ? fallback : JSON.parse(raw)
   } catch {
     return fallback
@@ -50,19 +61,33 @@ export function save(key, value) {
 
 /** @param {string} key @param {unknown} value */
 function write(key, value) {
+  const json = JSON.stringify(value)
+  if (store(key, json)) return
+  // Full: the scanned files make room for what can't be made again
+  if (key !== SCANS_KEY && remove(SCANS_KEY) && store(key, json)) return
+  unsaved.set(key, json)
+}
+
+/** @param {string} key @param {string} json @returns {boolean}  false if it didn't fit */
+function store(key, json) {
   try {
-    localStorage.setItem(PREFIX + key, JSON.stringify(value))
+    localStorage.setItem(PREFIX + key, json)
+    unsaved.delete(key)
+    return true
   } catch {
-    // no storage: we carry on in memory only
+    return false
   }
 }
 
-/** @param {string} key */
+/** @param {string} key @returns {boolean}  whether there was something to delete */
 function remove(key) {
+  unsaved.delete(key)
   try {
+    const had = localStorage.getItem(PREFIX + key) !== null
     localStorage.removeItem(PREFIX + key)
+    return had
   } catch {
-    // nothing to delete
+    return false
   }
 }
 

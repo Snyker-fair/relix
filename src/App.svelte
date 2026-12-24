@@ -162,6 +162,17 @@
     untrack(() => library.status === 'ready' && library.reloadDemoGamelists())
   })
 
+  // A console's gamelist.xml that can't be read: its games are there anyway, by their file names
+  $effect(() => {
+    const broken = Object.entries(library.gamelistErrors)
+    if (library.status !== 'ready' || broken.length === 0) return
+    untrack(() => {
+      for (const [, error] of broken) diagnostics.log('error', error)
+      const names = broken.map(([id]) => getPlatform(id)?.shortName ?? id).join(', ')
+      toasts.queue([t('No pude leer los datos de ES-DE de {consoles}: sus juegos salen con el nombre del archivo.', { consoles: names })])
+    })
+  })
+
   // No USB drive (or no roms folder): what the loading screen said is logged
   $effect(() => {
     if (library.status === 'error') untrack(() => diagnostics.log('usb', library.error))
@@ -463,7 +474,7 @@
       uri={launching.uri}
       emulatorName={launching.emulatorName}
       note={launching.note}
-      onClose={() => launcher.back()}
+      onClose={() => launcher.close()}
     />
   {/if}
 
