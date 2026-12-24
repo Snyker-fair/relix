@@ -415,9 +415,6 @@ the USB drive a game ES-DE hasn't scraped (it has no description in Relix).
 - [ ] A console's guide and the welcome tour's *Emulators* step show
       `xbdev.store › Emulators` as text, with no QR code anywhere.
 
-If something fails, the **If something fails** table in
-[`shell/README.md`](../shell/README.md) has the most common causes.
-
 ## 1.5.1
 - [ ] On the PC, in ES-DE, choose an alternative emulator for a whole console (**Other
       settings → Alternative emulators**) and copy its `gamelist.xml` to the USB drive:
@@ -433,3 +430,6 @@ If something fails, the **If something fails** table in
 - [ ] Collections, covers, thumbnails, *Find info…* and *Rename file…* still save (they all
       write in a new way), and no `.tmp` files are left on the USB drive.
 - [ ] After renaming a game, `gamelist.xml.relix-backup` is ES-DE's original.
+
+If something fails, the **If something fails** table in
+[`shell/README.md`](../shell/README.md) has the most common causes.
