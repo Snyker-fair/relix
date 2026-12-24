@@ -3,7 +3,7 @@
  * screen, the session that counts the time played, and what Relix says when you
  * come back (the time played, or what to check if the game didn't start).
  */
-import { launch, ShellError, writeDiscList } from '../core/bridge.js'
+import { launch, mode, ShellError, writeDiscList } from '../core/bridge.js'
 import { shortDuration } from '../core/diagnostics.js'
 import { discCount, discListName, discListText, discSwapHint } from '../core/discs.js'
 import { buildLaunchUri } from '../core/launchUri.js'
@@ -33,9 +33,22 @@ export function gameLabel(id) {
  *   note: how to change discs, for a game on several (core/discs.js)
  */
 
+/** How long the Xbox can take to switch to the emulator once it accepted to open it */
+const SWITCH_MS = mode === 'xbox' ? 3000 : 0
+
 class Launcher {
   /** The game that's opening (the "Opening…" screen), or null */
   launching = $state(/** @type {Launching | null} */ (null))
+  /**
+   * Which launch is the current one. Opening a game waits several times (the disc
+   * list, the memory, your data): after each wait, a different number means it was
+   * cancelled meanwhile.
+   */
+  #attempt = 0
+  /** From start() until the emulator is asked for: a second start() is ignored */
+  #preparing = false
+  /** The Xbox was asked to open the emulator: it can't be cancelled anymore */
+  #handedOver = false
 
   /** @param {Launching | null} value */
   #set(value) {
@@ -50,6 +63,19 @@ class Launcher {
    * @param {import('../core/place.js').Place} place  where you are: if the Xbox closes Relix, it opens there again
    */
   async start(game, place) {
+    if (this.#preparing || this.#handedOver) return
+    this.#preparing = true
+    const attempt = ++this.#attempt
+    try {
+      await this.#open(game, place, attempt)
+    } finally {
+      // If it was cancelled, #preparing may already belong to another game
+      if (attempt === this.#attempt) this.#preparing = false
+    }
+  }
+
+  /** @param {any} game @param {import('../core/place.js').Place} place @param {number} attempt */
+  async #open(game, place, attempt) {
     const platform = getPlatform(game.system)
     // That game's, its console's or the recommended one (see emulators.svelte.js)
     const emulator = emulators.forGame(game)
@@ -85,10 +111,16 @@ class Launcher {
     await memory.beforeGame(gameLabel(game.id))
     diagnostics.flush()
     await userData.flush()
+    if (attempt !== this.#attempt) return // you went back while it was getting ready
+    this.#handedOver = true
     try {
       await launch(uri, romPath)
       library.markPlayed(game)
+      setTimeout(() => {
+        if (attempt === this.#attempt) this.#handedOver = false
+      }, SWITCH_MS)
     } catch (e) {
+      this.#handedOver = false
       this.#set(null)
       library.endSession(false)
       sound.error()
@@ -107,12 +139,27 @@ class Launcher {
   }
 
   /**
+   * B on the "Opening…" screen. While it's getting ready, the game doesn't open.
+   * Once the Xbox was asked to open it, B waits a moment: closing the session there
+   * would open the emulator anyway, without counting the time played.
+   * @returns {boolean}  whether it closed
+   */
+  close() {
+    if (this.#handedOver) return false
+    this.back()
+    return true
+  }
+
+  /**
    * Back in Relix: closes the session in progress (if there was one) and counts the
    * time played. If you came back from the emulator after a few seconds, the game
    * didn't open: it says what to check (the emulator doesn't tell Relix anything).
    * @param {{ fromEmulator?: boolean }} [how]  false = you closed the "Opening…" notice with B
    */
   back({ fromEmulator = false } = {}) {
+    this.#attempt++
+    this.#preparing = false
+    this.#handedOver = false
     this.#set(null)
     const finished = library.endSession()
     if (!finished) return
