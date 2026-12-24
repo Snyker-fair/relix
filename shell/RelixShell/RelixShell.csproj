@@ -123,6 +123,9 @@
       <DependentUpon>MainPage.xaml</DependentUpon>
     </Compile>
     <Compile Include="Properties\AssemblyInfo.cs" />
+    <Compile Include="Pure\FileList.cs" />
+    <Compile Include="Pure\RecoveryLimit.cs" />
+    <Compile Include="Pure\RenameRules.cs" />
     <Compile Include="Shell\CollectionStore.cs" />
     <Compile Include="Shell\CoverService.cs" />
     <Compile Include="Shell\DiagnosticLog.cs" />
@@ -133,6 +136,7 @@
     <Compile Include="Shell\LocalServer.cs" />
     <Compile Include="Shell\GamelistWriter.cs" />
     <Compile Include="Shell\RomRenamer.cs" />
+    <Compile Include="Shell\SafeFile.cs" />
     <Compile Include="Shell\SystemCheck.cs" />
     <Compile Include="Shell\Text.cs" />
     <Compile Include="Shell\UserDataStore.cs" />
