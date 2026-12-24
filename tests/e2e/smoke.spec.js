@@ -255,3 +255,14 @@ test('the search counts every result, draws the ones on screen and opens their s
   await press(page, 'Escape')
   await expect(focused).toHaveText(String(game))
 })
+
+test('the game menu shows all its options at once, also sorting and filtering', async ({ page }) => {
+  await open(page)
+  await home(page)
+  await press(page, 'Enter')
+  await expect(page.locator('.cell.focused')).toBeVisible()
+  await press(page, 'y')
+  const list = page.locator('aside.sheet .items')
+  await expect(list).toContainText('Filtrar')
+  expect(await list.evaluate((el) => el.scrollHeight - el.clientHeight)).toBeLessThanOrEqual(0)
+})

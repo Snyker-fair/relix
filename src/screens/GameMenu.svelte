@@ -95,9 +95,10 @@
     ...(gameInfo.canFill(game) ? [{ id: 'info', icon: 'info', label: t('Buscar información…') }] : []),
     ...(fromRecent ? [{ id: 'recent', icon: 'time', label: t('Quitar de Seguir jugando') }] : []),
     { id: 'hide', icon: 'hide', label: t('Ocultar juego') },
-    // What's about the whole library and not this game goes last, set apart by a line
+    // What's about the whole library and not this game goes last, set apart by a line.
+    // The order is the one the list has: A–Z if this console doesn't have the chosen one (no years)
     ...(sortOptions
-      ? [{ id: 'sort', icon: 'sort', label: t('Ordenar biblioteca'), value: t(SORT_NAMES[settings.sortOrder]), apart: true }]
+      ? [{ id: 'sort', icon: 'sort', label: t('Ordenar biblioteca'), value: t(SORT_NAMES[sortOptions.includes(settings.sortOrder) ? settings.sortOrder : 'az']), apart: true }]
       : []),
     ...(canFilter
       ? [
@@ -174,10 +175,21 @@
 
   /** @type {HTMLElement | undefined} */
   let list = $state()
+  /** What's left out of the list above and below: that edge fades */
+  let above = $state(false)
+  let below = $state(false)
+  function measure() {
+    if (!list) return
+    above = list.scrollTop > 2
+    below = list.scrollTop + list.clientHeight < list.scrollHeight - 2
+  }
   // With many collections the list scrolls to show the focused one
   $effect(() => {
     index
+    items.length
+    view
     list?.querySelector('.item.focused')?.scrollIntoView({ block: 'nearest' })
+    measure()
   })
 
   /** @param {number} next */
@@ -327,7 +339,7 @@
 <aside class="sheet" aria-label={t('Menú del juego')}>
   <header class="game">
     {#if platform}
-      <CoverArt {game} {platform} width={112} height={150} showTitle={false} real thumb />
+      <CoverArt {game} {platform} width={112} height={118} showTitle={false} real thumb />
     {/if}
     <div class="game-text">
       <strong class:long={game.name.length > 26}>{game.name}</strong>
@@ -343,7 +355,7 @@
     <h3>{t('Filtrar')}</h3>
   {/if}
 
-  <ul class="items" bind:this={list}>
+  <ul class="items" class:above class:below bind:this={list} onscroll={measure}>
     {#each items as item, i (item.id)}
       <li class:apart={'apart' in item && item.apart}>
         <button
@@ -353,7 +365,7 @@
           onmouseenter={() => move(i)}
           onclick={() => (i === index ? activate() : move(i))}
         >
-          <span class="icon"><ChannelIcon id={item.icon} color="currentColor" size={40} /></span>
+          <span class="icon"><ChannelIcon id={item.icon} color="currentColor" size={36} /></span>
           <span class="label" class:small={view === 'emulators'} class:count={view === 'filters'}>
             {item.label}
             {#if item.tag}<small>{item.tag}</small>{/if}
@@ -410,7 +422,7 @@
     right: 0;
     bottom: 0;
     width: 700px;
-    padding: 70px 112px 140px 56px;
+    padding: 56px 112px 114px 56px;
     display: flex;
     flex-direction: column;
     background: var(--cloud);
@@ -423,7 +435,7 @@
     display: flex;
     align-items: center;
     gap: 26px;
-    padding-bottom: 28px;
+    padding-bottom: 20px;
     border-bottom: 3px solid var(--sky);
   }
   .game :global(.cover) {
@@ -457,21 +469,35 @@
     font-weight: 800;
     font-size: 30px;
   }
+  /* The longest menu (eleven options) fits whole; a list that goes on (many
+     collections or genres) fades at that edge */
   .items {
+    --fade: 56px;
     list-style: none;
-    margin: 18px 0 0;
-    padding: 0;
+    margin: 12px 0 0 -10px;
+    padding: 4px 0 4px 10px;
     display: flex;
     flex-direction: column;
-    gap: 6px;
+    gap: 4px;
     overflow-y: auto;
     scrollbar-width: none;
-    padding: 4px 0 4px 10px;
-    margin-left: -10px;
+    scroll-padding: var(--fade) 0;
+  }
+  .items.below {
+    mask-image: linear-gradient(to top, transparent, #000 var(--fade));
+  }
+  .items.above {
+    mask-image: linear-gradient(to bottom, transparent, #000 var(--fade));
+  }
+  .items.above.below {
+    mask-image: linear-gradient(to bottom, transparent, #000 var(--fade), #000 calc(100% - var(--fade)), transparent);
+  }
+  li {
+    flex: none;
   }
   li.apart {
     margin-top: 2px;
-    padding-top: 8px;
+    padding-top: 6px;
     border-top: 3px dashed var(--sky);
   }
   .item {
@@ -479,9 +505,9 @@
     display: flex;
     align-items: center;
     gap: 20px;
-    height: 78px;
-    padding: 0 24px 0 16px;
-    border-radius: 26px;
+    height: 64px;
+    padding: 0 24px 0 10px;
+    border-radius: 22px;
     text-align: left;
     color: var(--ink);
     transition:
@@ -500,9 +526,9 @@
   .icon {
     display: grid;
     place-items: center;
-    width: 52px;
-    height: 52px;
-    border-radius: 16px;
+    width: 46px;
+    height: 46px;
+    border-radius: 14px;
     background: var(--sky);
     color: var(--ink);
     flex: none;
