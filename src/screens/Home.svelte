@@ -735,10 +735,10 @@
     position: absolute;
     left: 112px;
     right: 112px;
-    top: 768px;
+    top: 778px;
   }
   .recent h2 {
-    margin: 0 0 24px;
+    margin: 0 0 16px;
     font-family: var(--font-display);
     font-weight: 700;
     font-size: 28px;

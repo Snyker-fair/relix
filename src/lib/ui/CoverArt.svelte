@@ -36,7 +36,7 @@
   const size = $derived(tile ? fitBox(aspect, width, width / CASE_ASPECT) : fitBox(aspect, width, height))
   /** The band over the box, in a tile */
   const band = $derived(tile ? (height ?? 0) - size.h : 0)
-  const radius = $derived(Math.round(Math.min(14, Math.max(6, size.w * 0.05))))
+  const radius = $derived(tile ? 0 : Math.round(Math.min(14, Math.max(6, size.w * 0.05))))
 
   /** A simple, stable hash of the name */
   function hash(/** @type {string} */ str) {
@@ -196,9 +196,6 @@
     overflow: hidden;
     border-radius: 9px;
     background: var(--c);
-  }
-  .tile .cover {
-    border-radius: 0 !important;
   }
   .band {
     display: flex;

@@ -31,10 +31,10 @@
   --shadow: 35 48 74; /* shadows and veils (r g b) */
   --glass: 255 255 255; /* translucent pills over the background (r g b) */
 
-  /* Xbox controller buttons */
-  --btn-a: #2f9638;
-  --btn-b: #e5413a;
-  --btn-x: #3b7ae0;
+  /* Xbox controller buttons: their letters, in white, read at 4.5:1 however small */
+  --btn-a: #26832f;
+  --btn-b: #d93630;
+  --btn-x: #3570d4;
   --btn-y: #f2b705;
 
   --font-display: 'Baloo 2', 'Nunito', system-ui, sans-serif;
