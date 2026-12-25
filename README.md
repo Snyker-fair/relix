@@ -27,8 +27,8 @@ writes the same folders as [ES-DE](https://es-de.org), so you can scrape on
 your PC and play on the TV.
 
 It is designed to be read from three meters away and driven with a controller:
-big type, rounded shapes, a color per console, and a hint bar that always says
-what each button does.
+big type, a shelf in each console's color with your games' boxes standing on it,
+and a hint bar that always says what each button does.
 
 > **Before you start:** Relix is not affiliated with Microsoft, Sony, Nintendo,
 > Sega or the emulator authors. It does not include games, BIOS files or keys:
@@ -37,8 +37,9 @@ what each button does.
 
 ## Features
 
-- **Your whole library, one shelf.** A channel per console, in the order you
-  choose (*≡ › Consoles*, **X**), Favorites, Collections and *Continue playing*.
+- **Your whole library, on a shelf.** Every box whole and with its console's shape.
+  A channel per console, in the order you choose (*≡ › Consoles*, **X**),
+  Favorites, Collections and *Continue playing*.
   Twelve consoles: PS1, PS2, PSP, SNES, N64,
   GBA, GameCube, Wii U, 3DS, Mega Drive, Dreamcast and Xbox 360.
 - **Copy and scan, that's all.** Scanning a console in *≡ › Library* also
@@ -67,14 +68,14 @@ what each button does.
   filter by genre. Can't choose? *Surprise me* (the die on the home
   screen, or the left stick inside a console) picks one, almost always one you
   haven't played. Games a scan brings are tagged *New*.
-- **A living game page.** Fan art and logo when ES-DE scraped them; a background
-  screenshot from libretro when it didn't. No video previews: they would cost
-  more memory and smoothness than Relix can spare. Click the
-  right stick (or *Y › Game sheet*) for the full sheet: the whole description,
-  every detail and your weeks with that game.
+- **A living game page.** Behind the box, framed: fan art and logo when ES-DE
+  scraped them, a screenshot from libretro when it didn't. No video previews: they
+  would cost more memory and smoothness than Relix can spare. Click the
+  right stick (or *Y › Game sheet*) for the full sheet: the box in big, the whole
+  description, every detail and your weeks with that game.
 - **Playtime.** Time and sessions per game, counted whether you quit from the
-  emulator or come back with the Xbox button, and your last 8 weeks, your months
-  and your top games in *Options › About*. Relix uses it for you: a game you left
+  emulator or come back with the Xbox button, and your last 8 weeks, your months,
+  your consoles and your top games in *Options › Your time*. Relix uses it for you: a game you left
   a month ago shows up in *Continue playing* ("Back to it?"), each console says
   your hours with it, a notice tells you how last month went, and the
   screensaver shows your games more often. If the Xbox closed Relix while you
@@ -97,15 +98,15 @@ what each button does.
 
 <table>
   <tr>
-    <td><img src="docs/media/home.png" alt="Home: a channel per console, its data and Continue playing"></td>
-    <td><img src="docs/media/library.png" alt="A console's library with its game page and the New tags"></td>
+    <td><img src="docs/media/home.png" alt="Home: a console's wall with its games standing on the board, the row of consoles and Continue playing"></td>
+    <td><img src="docs/media/library.png" alt="A console's library: the focused game on the wall, the rest on their shelves, with the New tags"></td>
   </tr>
   <tr>
-    <td><img src="docs/media/sheet.png" alt="A game's full sheet: every detail, the description and your weeks with it"></td>
+    <td><img src="docs/media/sheet.png" alt="A game's full sheet: its box in big, every detail, the description and your weeks with it"></td>
     <td><img src="docs/media/game-menu.png" alt="Game menu: play, game sheet, favorites, collections, cover, rename, hide, sort"></td>
   </tr>
   <tr>
-    <td><img src="docs/media/welcome-app.png" alt="Welcome tour: Relix as App, with the steps to change it in Dev Home"></td>
+    <td><img src="docs/media/welcome-app.png" alt="Welcome tour: each step puts its piece on the shelf; here, Relix as App, with how to change it in Dev Home"></td>
     <td><img src="docs/media/checkup.png" alt="Checkup: what is missing and the guide that fixes it"></td>
   </tr>
   <tr>

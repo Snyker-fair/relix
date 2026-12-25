@@ -2,6 +2,41 @@
 
 Each version's section becomes the notes of its GitHub release.
 
+## [1.6.0] - unreleased
+
+- **Your games, on a real shelf:** Relix looks like what it always said it was. Each
+  console is a wall in its color with a board across it, and its games stand there
+  with their boxes. On the home screen, up to five of the focused console's games;
+  move to *Continue playing* and that game takes their place, with its screenshot
+  framed behind it.
+- **Covers aren't cut off anymore:** the sides of a Super Nintendo or Nintendo 64
+  cover, and the top and bottom of a PSP one, didn't show in the library. Now every
+  box is whole and has its console's shape, and in *Favorites* and your collections
+  each one has a band with its console.
+- **The game's sheet, with a much bigger box**, its time played under it and its
+  details as text, easier to read from the sofa.
+- **Long lists show their letters:** with 20 games or more, the alphabet is on the
+  right with the letter you're on. **LT** and **RT** move through it, as always.
+- **Your time has its own section** (*≡ › Your time*): your hours by week, this month
+  and the last one, by console, and the six games you play the most. *About* keeps the
+  version, the emulators and what's on your USB drive.
+- **Options, all in view:** the sections are a list on the left, and *Scan everything*
+  and *Search all* are the first thing in theirs.
+- **The first scan puts each console on the shelf** as it finds its games, and each
+  step of the welcome tour puts its piece on it.
+- **Coming back leaves you where you were:** after *Change cover…*, *Rename file…*,
+  *Find info…*, Options or the search, the focus went to the first game. Now it stays
+  on the one you were on.
+- **The game menu shows all its options:** *Sort library* and *Filter* were below its
+  edge, with nothing to say so.
+- **The search shows every result**, not just the first 60, and the right stick opens
+  the sheet of the one you're on.
+- **Easier to tell apart:** pink is only for what has the focus and red for what has to
+  be fixed; the button letters read better; names with letters like the one in "Ōkami"
+  and names without spaces show well everywhere.
+- **Lighter:** the blurred covers behind the screens are gone; they took memory and
+  time for something you barely saw.
+
 ## [1.5.1] - unreleased
 
 - **Libraries that wouldn't open:** if you chose an alternative emulator for a whole

@@ -198,6 +198,8 @@ with sync_playwright() as p:
     press(pg, 'b', wait=300)
     press(pg, 'rb', wait=500)
     frame(pg, frames, 1700)
+    press(pg, 'rb', 'rb', 'rb', wait=350)  # Your time
+    frame(pg, frames, 2200)
     imgs = [f[0] for f in frames]
     imgs[0].save(f'{OUT}/tour.webp', save_all=True, append_images=imgs[1:], duration=[f[1] for f in frames],
                  loop=0, quality=78, method=6)

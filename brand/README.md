@@ -26,7 +26,8 @@ read as one piece.
 - In the logo, the name is always written in **lowercase**: `relix`. In running
   text it's written **Relix**.
 - Don't change the gem's colors, and don't put the logo on photos or dark
-  backgrounds without a light box behind it.
+  backgrounds without a light box behind it. The gem alone can stand on Relix's
+  own wall (see *The shelf*).
 - Minimum size of the symbol alone: 24 px. Of the logo with the name: 30 px tall.
 
 ## Colors
@@ -34,13 +35,31 @@ read as one piece.
 | Name | Hex | Use |
 |---|---|---|
 | Sky | `#DDEBF7` | App background, tiles and loading screen |
-| Deep sky | `#C6DBEF` | The background's dot pattern |
+| Deep sky | `#C6DBEF` | Boards and lines |
 | Ink | `#23304A` | Text and the name in the logo |
 | Soft ink | `#56647E` | Secondary text |
-| Gem | `#FF4F87` | Focus, favorites, the dot on the i |
+| Gem | `#FF4F87` | Focus, the main action, favorites, the dot on the i |
+| To fix | `#D3313F` | Only what's wrong and has to be fixed |
+| Night blue | `#3A4C8C` | Relix's own wall: Options, search, first steps, loading |
 | Sparkle | `#FFC23D` | Only the logo's X sparkle |
 
 Each console also has its own channel color (see `src/lib/core/platforms.js`).
+
+## The shelf
+
+The interface is a shelf, taken literally:
+
+- **A wall in the console's color** (`.wall` in `src/app.css`), or in Relix's night
+  blue for what isn't about a console. The text on it uses the console's own ink.
+- **Its board**, with a label on its edge like the ones in a museum: who made the
+  console and when, or a game's year and developer.
+- **The boxes, whole**: never cropped, each with its console's shape and, next to
+  another console's, at its real size. The places waiting for something are dashed.
+- **What you're in goes on the left and what you choose on the right**, always in the
+  same places: the left column is 688 px wide and the content starts at 752.
+- The shelf is the bold part. Everything around it stays quiet: plain text instead of
+  chips and cards, a card only for what has the focus, and no text under 20 px on a
+  1920 × 1080 screen.
 
 ## Typography
 

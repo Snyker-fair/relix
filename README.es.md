@@ -26,9 +26,9 @@ paso a paso para arreglarlo. Lee y escribe las mismas carpetas que
 [ES-DE](https://es-de.org): escrapeas en el PC y juegas en la TV.
 
 Está pensado para leerse a tres metros y manejarse con el control: letra grande,
-formas redondeadas, un color por consola y una barra que siempre dice qué hace
-cada botón. Logo, colores, tipografía y voz de la marca están en
-[`brand/`](brand/README.md).
+una repisa del color de cada consola con las cajas de tus juegos y una barra que
+siempre dice qué hace cada botón. Logo, colores, tipografía y voz de la marca están
+en [`brand/`](brand/README.md).
 
 > **Antes de usarlo:** Relix no está afiliado a Microsoft, Sony, Nintendo, Sega ni a
 > los autores de los emuladores. No incluye juegos, BIOS ni claves: los juegos y las
@@ -37,7 +37,8 @@ cada botón. Logo, colores, tipografía y voz de la marca están en
 
 ## Qué hace
 
-- **Toda tu biblioteca en una repisa.** Un canal por consola, en el orden que
+- **Toda tu biblioteca en una repisa.** Cada caja entera y con la forma de su
+  consola. Un canal por consola, en el orden que
   elijas (*≡ › Consolas*, **X**), Favoritos, Colecciones y *Seguir jugando*. Doce
   consolas: PS1, PS2, PSP, SNES, N64, GBA,
   GameCube, Wii U, 3DS, Mega Drive, Dreamcast y Xbox 360.
@@ -69,14 +70,14 @@ cada botón. Logo, colores, tipografía y voz de la marca están en
   filtros por género. ¿No sabes qué jugar? *Sorpréndeme* (el dado del
   inicio, o el stick izquierdo dentro de una consola) elige uno, casi siempre uno
   que no has jugado. Los juegos que trae un escaneo se marcan *Nuevo*.
-- **Ficha viva.** Fanart y logo cuando ES-DE los escrapeó; una captura de
-  libretro como fondo cuando no. Sin videos: costarían más memoria y fluidez de la
-  que Relix puede gastar. Con clic del stick derecho (o *Y › Ver
-  ficha*) se abre la ficha completa: la descripción entera, todos los datos y tus
-  semanas con ese juego.
+- **Ficha viva.** Detrás de la caja, enmarcados: fanart y logo cuando ES-DE los
+  escrapeó, una captura de libretro cuando no. Sin videos: costarían más memoria y
+  fluidez de la que Relix puede gastar. Con clic del stick derecho (o *Y › Ver
+  ficha*) se abre la ficha completa: la caja en grande, la descripción entera, todos
+  los datos y tus semanas con ese juego.
 - **Tiempo de juego.** Tiempo y partidas por juego, salgas desde el emulador o
-  vuelvas con el botón Xbox, y tus últimas 8 semanas, tus meses y tus más jugados
-  en *Opciones › Acerca de*. Relix lo usa para ti: un juego que dejaste hace un
+  vuelvas con el botón Xbox, y tus últimas 8 semanas, tus meses, tus consolas y tus
+  más jugados en *Opciones › Tu tiempo*. Relix lo usa para ti: un juego que dejaste hace un
   mes aparece en *Seguir jugando* ("¿Lo retomas?"), cada consola dice tus horas
   con ella, un aviso te cuenta cómo te fue el mes pasado y el protector de
   pantalla muestra más tus juegos. Si la Xbox cerró Relix mientras jugabas, se
@@ -99,15 +100,15 @@ cada botón. Logo, colores, tipografía y voz de la marca están en
 
 <table>
   <tr>
-    <td><img src="docs/media/home.png" alt="El inicio: un canal por consola, sus datos y Seguir jugando"></td>
-    <td><img src="docs/media/library.png" alt="La biblioteca de una consola con el panel del juego y las marcas Nuevo"></td>
+    <td><img src="docs/media/home.png" alt="El inicio: la pared de una consola con sus juegos sobre la tabla, la fila de consolas y Seguir jugando"></td>
+    <td><img src="docs/media/library.png" alt="La biblioteca de una consola: el juego enfocado en la pared, los demás en sus repisas, con las marcas Nuevo"></td>
   </tr>
   <tr>
-    <td><img src="docs/media/sheet.png" alt="La ficha completa de un juego: todos sus datos, la descripción y tus semanas con él"></td>
+    <td><img src="docs/media/sheet.png" alt="La ficha completa de un juego: su caja en grande, todos sus datos, la descripción y tus semanas con él"></td>
     <td><img src="docs/media/game-menu.png" alt="Menú del juego"></td>
   </tr>
   <tr>
-    <td><img src="docs/media/welcome-app.png" alt="Bienvenida: Relix como App, con los pasos para cambiarlo en Dev Home"></td>
+    <td><img src="docs/media/welcome-app.png" alt="Bienvenida: cada paso pone su pieza en la repisa; aquí, Relix como App, con cómo cambiarlo en Dev Home"></td>
     <td><img src="docs/media/checkup.png" alt="Revisión: qué falta y la guía que lo arregla"></td>
   </tr>
   <tr>

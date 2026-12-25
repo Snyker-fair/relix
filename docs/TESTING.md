@@ -71,10 +71,10 @@ copy the message from the **Output** window.
       or the covers beside it.
 
 ## About
-- [ ] **≡ → RB to About** shows the version (1.1.0), the build date and
-      "Xbox · Developer Mode".
+- [ ] **≡ → RB to About** shows the version next to its name and, at the foot, the
+      build date and "Xbox in Developer Mode".
 - [ ] **On your USB drive** shows your real drive letter.
-- [ ] At the foot of the left panel it says **© 2026 snyker-fair**.
+- [ ] At the foot it says **© 2026 snyker-fair**.
 
 ## Step 4 · Your data and playtime
 - [ ] When the new version opens, your favorites and hidden games are still there,
@@ -86,8 +86,8 @@ copy the message from the **Output** window.
       **Continue playing** it says "Played …".
 - [ ] **Y → Sort library**: **Most played** shows up (only on consoles where you've
       played).
-- [ ] **About**: the **Playtime** card with the total and your top 3; **On your USB
-      drive** says "Saved …".
+- [ ] **≡ → Your time**: the total and the games you play the most. In **About**,
+      **On your USB drive** says "Saved …".
 - [ ] A game that doesn't open (for example, a European PS1 game without
       `scph5502.bin`): when you come back, Relix says it "closed right away" and
       which BIOS to check.
@@ -105,8 +105,7 @@ copy the message from the **Output** window.
       tabs (LB/RB).
 - [ ] **≡ → RB → Consoles**: each console shows its emulator and **Installed** /
       **Not installed**. A moves to the next emulator.
-- [ ] **≡ → About**: the **Emulators on the console** card ticks ✓ the ones you
-      have.
+- [ ] **≡ → About**: **Emulators on the console** ticks ✓ the ones you have.
 - [ ] On a game, **Y → Open with…** → pick another emulator: the panel says "this
       game only".
 - [ ] Xbox 360 games in a folder (`Halo 3 (USA)\default.xex`) show up with the
@@ -133,8 +132,8 @@ copy the message from the **Output** window.
 - [ ] When it ends (or you skip it), close and open Relix: the tour does **not**
       come back.
 - [ ] If something needs fixing, "Relix found N things to fix" shows up when it
-      opens, and the **Options** icon on the home screen has a pink number.
-- [ ] **≡ → RB to Checkup**: first what's missing (pink ✗), then the warnings
+      opens, and the **Options** icon on the home screen has a red number.
+- [ ] **≡ → RB to Checkup**: first what's missing (red ✗), then the warnings
       (yellow !), the information (i) and what's fine (green ✓).
 - [ ] With a European PS1 game: if `scph5502.bin` is in `E:\RetroArch\system`, it
       says **PS1 BIOS in place**; if not, **missing scph5502.bin**, and **A** opens
@@ -152,9 +151,8 @@ copy the message from the **Output** window.
       **Backgrounds and logos with ES-DE**). It can be tested without that
       too: **≡ → Covers → A** now also downloads a screenshot for games without a
       background ("N background screenshots").
-- [ ] In a console, the game panel shows the fan art (or the screenshot) at the top
-      with the logo over it; the cover is small, next to the name. Behind it, the
-      game's color, blurred.
+- [ ] In a console, the wall on the left shows the focused game's box and, framed
+      behind it, its fan art (or its screenshot) with the logo over it.
 - [ ] A game with an ES-DE video in `downloaded_media\<console>\videos\`: the
       panel shows its fan art or screenshot, and no video plays (since 1.4.0).
 - [ ] **≡ → Preferences → Screensaver**: set it to 3 minutes and let go of the
@@ -208,7 +206,7 @@ copy the message from the **Output** window.
       latest).
 - [ ] When the next version comes out: when Relix opens, "Relix X.Y.Z is out:
       ≡ › Checkup" shows up once, Checkup shows it at the top with **↑**, and in
-      **About** the chip says "New version available: X.Y.Z". Without waiting a day:
+      **About** the top says "New version available: X.Y.Z". Without waiting a day:
       **Checkup › Check again**.
 
 ## File names on the USB drive in English (1.1.0)
@@ -323,7 +321,7 @@ the USB drive a game ES-DE hasn't scraped (it has no description in Relix).
       next start). In a console, the button bar shows **R Game sheet** and no
       longer LT / RT (they still jump by letter).
 - [ ] Home: at the end of the channels, before Options, the pink die
-      **Surprise me** with three face-down cards. **A** opens a random game's
+      **Surprise me** with three wrapped boxes. **A** opens a random game's
       sheet with the **Surprise me** pill at the top; **L Another** (the left
       stick) shows a different one each time; **B** goes back to the die.
 - [ ] On the home screen, the left stick does nothing: *Surprise me* is the die.
@@ -338,10 +336,10 @@ the USB drive a game ES-DE hasn't scraped (it has no description in Relix).
       search). Inside the sheet, the menu doesn't offer *Game sheet*. **A** plays
       and **X** sets or removes the favorite.
 - [ ] Play a game for more than a minute and come back: its sheet shows this
-      week's bar and "This week: N min". **≡ → About → Playtime** shows the 8 weeks
-      and the top 5, and it all fits above the hint bar.
-- [ ] Home: moving through the channels, the top left takes each one's color,
-      softly, in both themes.
+      week's bar with its minutes. **≡ → Your time** shows the 8 weeks and the games
+      you play the most, and it all fits above the hint bar.
+- [ ] Home: moving through the channels, the wall takes each one's color, in both
+      themes.
 - [ ] With something to fix (an emulator missing, e.g.), **≡** shows the red
       number on the **Checkup** tab, the same as the Options tile on the home screen.
 - [ ] **≡ → Preferences** no longer has *Video sound*.
@@ -350,7 +348,7 @@ the USB drive a game ES-DE hasn't scraped (it has no description in Relix).
       new peak ("Peak: … · <screen>"). Browse a console for a while and write
       down the peak.
 - [ ] A game with a long description (from Wikipedia) and time played: in the
-      library panel, "Opens with …" stays inside the card.
+      library, "Opens with …" still shows, above "Game N of N".
 - [ ] Home, on the first channel: go down to *Continue playing* and press **Y**.
       The menu comes in against the right edge, and when you close it the home
       screen is where it was. The same in a console, on a game at the far right.
@@ -394,16 +392,14 @@ the USB drive a game ES-DE hasn't scraped (it has no description in Relix).
 
 ## Your time, for you (1.5.0)
 - [ ] A game with 2 h or more that you haven't played in 30 days: it shows up as
-      the third game of *Continue playing*, "Back to it? · N h". With several, it
+      the last game of *Continue playing*, "Back to it? N h". With several, it
       changes from one day to the next. **Y → Remove from Continue playing** takes
       it out and it doesn't come back after closing Relix; play it and it's a
       normal recent game again.
 - [ ] The first time Relix opens in a new month: "In <month> you played …"
-      shows up once (not on the next start). **≡ → About** shows "This month" and
-      the last one with their most played game, and the top 3 below, all above
-      the hint bar.
-- [ ] Home: a console you've played says "N h played" instead of its year; one
-      you haven't, the year.
+      shows up once (not on the next start). **≡ → Your time** shows this month and
+      the last one with their most played game.
+- [ ] Home: a console you've played says "N h played".
 - [ ] Screensaver (3 minutes): the games you've played lately come up more than
       the rest, and none repeats until all have shown.
 
@@ -430,6 +426,40 @@ the USB drive a game ES-DE hasn't scraped (it has no description in Relix).
 - [ ] Collections, covers, thumbnails, *Find info…* and *Rename file…* still save (they all
       write in a new way), and no `.tmp` files are left on the USB drive.
 - [ ] After renaming a game, `gamelist.xml.relix-backup` is ES-DE's original.
+
+## The shelf (1.6.0)
+Everything looks different, so this one is worth a slow walk with the controller, from
+where you usually sit. A photo of anything that looks wrong is enough.
+
+- [ ] Home, **← →** through the consoles: the wall takes each one's color, up to five of
+      its games stand on the board (the first one leaning) and the bracket under the
+      board follows the focus. It moves as smoothly as before.
+- [ ] Home, **↓** to *Continue playing*: the wall changes to that game, with its
+      screenshot framed behind the box.
+- [ ] SNES and N64: the boxes are wide and nothing of their covers is cut off. PSP: they're
+      narrow and tall. In **Favorites**, every cover takes the same space, with a band in
+      its console's color.
+- [ ] A console with 20 games or more, sorted A–Z: the letters are on the right, the
+      focused game's one is marked, and **LT / RT** move through them.
+- [ ] From any game that isn't the first one: **Y → Change cover…** and **B**: the focus is
+      still on it. The same with **Rename file…**, **Find info…**, Options and the search.
+- [ ] **Y** in a console: *Sort library* and *Filter* show without going down.
+- [ ] Search for a single letter: the count is every result, **↓** goes through all of
+      them, and the right stick opens the focused one's sheet.
+- [ ] **≡**: the sections are on the left and **LB / RB** move through them. *Scan
+      everything* (Library) and *Search all* (Covers) are the first row.
+- [ ] **≡ → Your time**: weeks, this month and the last one, consoles and the games you
+      play the most, all in view.
+- [ ] **≡ → Checkup → Welcome tour**: each step puts its piece on the shelf, and the edge
+      of the board says "Step N of 5".
+- [ ] Open a game: its box comes out of the shelf, on its console's wall, until the
+      emulator shows.
+- [ ] Unplug the USB drive and open Relix: it says it couldn't read the library and what to
+      do. Plug it back in and press **A**.
+- [ ] The screensaver: the games' screenshots framed on the shelf, with the lights off.
+- [ ] With **Theme: Dark**, all of it again: every text reads well.
+- [ ] Browse for a few minutes and look at **≡ → Checkup → Diagnostic log**: the
+      **MEMORY** peaks shouldn't be higher than with 1.5.1.
 
 If something fails, the **If something fails** table in
 [`shell/README.md`](../shell/README.md) has the most common causes.
