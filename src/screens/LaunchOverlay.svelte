@@ -1,4 +1,9 @@
 <script>
+  /**
+   * What shows while the Xbox opens the emulator: the game's box, taken out of the
+   * shelf, on a wall in its console's color.
+   */
+  import { fitBox } from '../lib/core/boxes.js'
   import { mode } from '../lib/core/bridge.js'
   import { gamePlatform } from '../lib/core/platforms.js'
   import { t } from '../lib/i18n/i18n.svelte.js'
@@ -15,6 +20,7 @@
   let { game, uri, emulatorName, note = '', onClose } = $props()
 
   const platform = $derived(gamePlatform(game))
+  const box = $derived(fitBox(platform.coverAspect, 640, 620))
 
   $effect(() =>
     pushHandler((action) => {
@@ -31,28 +37,34 @@
   // 'resumed' event and App.svelte closes this overlay.
 </script>
 
-<div class="overlay" role="dialog" aria-modal="true" aria-label={t('Abriendo {game}', { game: game.name })}>
-  <div class="card" style:--tint={platform.color}>
-    <div class="cover">
-      <CoverArt {game} {platform} width={260} />
-    </div>
+<div
+  class="overlay wall"
+  role="dialog"
+  aria-modal="true"
+  aria-label={t('Abriendo {game}', { game: game.name })}
+  style:--c={platform.color}
+  style:--c-ink={platform.ink}
+>
+  <div class="stand">
+    <div class="box"><CoverArt {game} {platform} width={box.w} height={box.h} /></div>
     <div class="text">
-      <p class="kicker">{t('Abriendo {emulator}', { emulator: emulatorName })}</p>
-      <h1>{game.name}</h1>
-
+      <p class="opening">{t('Abriendo {emulator}', { emulator: emulatorName })}</p>
+      <h1 class:long={game.name.length > 24} class:longer={game.name.length > 48}>{game.name}</h1>
       {#if mode === 'browser'}
-        <p class="explain">
+        <p>
           {t(
             'Esto es una vista previa en el navegador. En la Xbox, Relix abriría esta dirección y la consola volvería aquí al cerrar el emulador:',
           )}
         </p>
         <code>{uri}</code>
       {:else}
-        <p class="explain">{t('Al cerrar el emulador vuelves aquí.')}</p>
+        <p>{t('Al cerrar el emulador vuelves aquí.')}</p>
       {/if}
       {#if note}<p class="note">{note}</p>{/if}
     </div>
   </div>
+  <div class="board">{platform.name}</div>
+
   <HintBar hints={[{ button: 'b', label: t('Volver') }]} />
 </div>
 
@@ -60,75 +72,108 @@
   .overlay {
     position: absolute;
     inset: 0;
-    display: grid;
-    place-items: center;
-    background: rgb(var(--sky-rgb) / 0.72);
-    backdrop-filter: blur(14px);
-    animation: fade 180ms ease both;
     z-index: 10;
+    /* the button bar is on the wall too: in its ink */
+    --ink-soft: var(--wall-ink);
+    --ink: var(--wall-ink);
+    animation: fade 160ms ease both;
   }
-  .card {
+  .stand {
+    position: absolute;
+    left: 112px;
+    right: 112px;
+    bottom: 236px;
     display: flex;
-    gap: 56px;
-    align-items: center;
-    width: 1360px;
-    padding: 56px 64px;
-    border-radius: 64px;
-    background: var(--cloud);
-    box-shadow:
-      0 0 0 10px color-mix(in oklab, var(--tint) 35%, var(--cloud)),
-      0 50px 90px -50px rgb(var(--shadow) / 0.6);
-    animation: pop 420ms var(--spring) both;
+    align-items: flex-end;
+    gap: 80px;
   }
-  .cover {
-    transform: rotate(-5deg);
-    animation: wiggle 900ms ease-in-out 400ms infinite alternate;
-  }
-  .cover :global(.cover) {
-    border-radius: 28px;
+  /* it comes out of the shelf: up and a bit towards you */
+  .box {
+    flex: none;
+    border-radius: 14px;
+    animation: take-out 620ms var(--spring) both;
   }
   .text {
+    flex: 1;
     min-width: 0;
+    padding-bottom: 44px;
+    animation: name-in 320ms 60ms var(--spring) both;
   }
-  .kicker {
+  p {
+    max-width: 1000px;
     margin: 0;
-    font-weight: 700;
+    font-weight: 600;
     font-size: 28px;
-    color: var(--ink-soft);
+    line-height: 1.45;
+  }
+  .opening {
+    font-weight: 700;
+    font-size: 34px;
+    line-height: 1.2;
   }
   h1 {
-    margin: 6px 0 0;
+    margin: 6px 0 24px;
     font-family: var(--font-display);
     font-weight: 800;
-    font-size: 72px;
-    line-height: 1;
-    letter-spacing: -0.02em;
+    font-size: 116px;
+    line-height: 0.95;
+    letter-spacing: -0.03em;
+    text-wrap: balance;
+    display: -webkit-box;
+    -webkit-line-clamp: 4;
+    line-clamp: 4;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    padding-bottom: 0.1em;
   }
-  .explain {
-    margin: 28px 0 14px;
-    font-size: 25px;
-    line-height: 1.45;
-    color: var(--ink-soft);
+  h1.long {
+    font-size: 84px;
+  }
+  h1.longer {
+    font-size: 60px;
   }
   /* how to change discs: what's left to know before playing */
   .note {
-    margin: 18px 0 0;
-    padding: 16px 22px;
-    border-radius: 22px;
-    background: color-mix(in oklab, var(--tint) 16%, var(--cloud));
+    width: fit-content;
+    margin-top: 24px;
+    padding: 16px 24px 18px;
+    border-radius: 18px;
+    background: var(--cloud);
+    color: var(--note-ink);
     font-weight: 700;
-    font-size: 24px;
+    font-size: 26px;
     line-height: 1.4;
+    --note-ink: #23304a;
+  }
+  :global(:root[data-theme='dark']) .note {
+    --note-ink: #eef2fa;
   }
   code {
     display: block;
-    padding: 18px 22px;
-    border-radius: 20px;
-    background: var(--sky);
+    margin-top: 16px;
+    padding: 14px 20px 16px;
+    border-radius: 14px;
+    background: color-mix(in oklab, var(--wall-ink) 14%, var(--wall));
     font-family: ui-monospace, 'Cascadia Code', Consolas, monospace;
     font-size: 22px;
     line-height: 1.45;
     word-break: break-all;
+  }
+  .board {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 190px;
+    height: 46px;
+    display: flex;
+    align-items: center;
+    padding: 3px 112px 0;
+    background: var(--board);
+    border-top: 4px solid var(--board-edge);
+    color: #ffffff;
+    font-weight: 700;
+    font-size: 25px;
+    line-height: 1.2;
   }
 
   @keyframes fade {
@@ -136,15 +181,20 @@
       opacity: 0;
     }
   }
-  @keyframes pop {
+  @keyframes name-in {
     from {
-      transform: scale(0.85);
       opacity: 0;
+      transform: translateX(-24px);
     }
   }
-  @keyframes wiggle {
+  @keyframes take-out {
+    from {
+      transform: none;
+      box-shadow: 10px 0 18px -10px rgb(0 0 0 / 0.35);
+    }
     to {
-      transform: rotate(4deg) translateY(-8px);
+      transform: translateY(-34px) rotate(-3deg) scale(1.03);
+      box-shadow: 22px 40px 50px -22px rgb(0 0 0 / 0.55);
     }
   }
 </style>

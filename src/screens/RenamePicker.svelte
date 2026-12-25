@@ -8,20 +8,21 @@
    * a window says what moves with it.
    */
   import { untrack } from 'svelte'
+  import { fitBox } from '../lib/core/boxes.js'
   import { getPlatform, PLATFORMS } from '../lib/core/platforms.js'
   import { MAX_NAME_LENGTH, renameTarget } from '../lib/core/rename.js'
   import { listJoin, plural, t } from '../lib/i18n/i18n.svelte.js'
   import ChannelIcon from '../lib/ui/ChannelIcon.svelte'
-  import Clock from '../lib/ui/Clock.svelte'
-  import CoverArt from '../lib/ui/CoverArt.svelte'
+  import GameWall from '../lib/ui/GameWall.svelte'
   import HintBar from '../lib/ui/HintBar.svelte'
-  import { dispatch, pushHandler } from '../lib/ui/input.js'
+  import { pushHandler } from '../lib/ui/input.js'
   import { library } from '../lib/ui/library.svelte.js'
-  import Logo from '../lib/ui/Logo.svelte'
   import PadButton from '../lib/ui/PadButton.svelte'
+  import PickerBar from '../lib/ui/PickerBar.svelte'
   import { renamer } from '../lib/ui/renamer.svelte.js'
   import { sound } from '../lib/ui/sound.js'
   import TextPrompt from '../lib/ui/TextPrompt.svelte'
+  import './pickers.css'
 
   /**
    * gameId: rename a single game (from the Y menu), whatever its name is
@@ -32,10 +33,7 @@
 
   /** @typedef {import('../lib/ui/renamer.svelte.js').PreparedRename & { name: string }} Confirming */
 
-  const COLUMNS = 3
-  /** Each suggestion's cover space (the whole box fits, with its console's shape) */
-  const BOX_W = 230
-  const BOX_H = 210
+  const COLUMNS = 4
 
   /** The game from its menu: its id changes when it's renamed */
   let singleId = $state(untrack(() => gameId))
@@ -103,20 +101,15 @@
     return () => (cancelled = true)
   })
 
-  /** The size of a suggestion's box, according to its console's shape */
-  const box = $derived.by(() => {
-    const aspect = platform?.coverAspect ?? 0.71
-    return BOX_W / BOX_H > aspect
-      ? { w: Math.round(BOX_H * aspect), h: BOX_H }
-      : { w: BOX_W, h: Math.round(BOX_W / aspect) }
-  })
+  /** The size of a suggestion's box: whole, with its console's shape */
+  const box = $derived(fitBox(platform?.coverAspect ?? 0.71, 236, 282))
 
   /** @type {HTMLElement | undefined} */
   let grid = $state()
-  // A third row scrolls: the focused card stays in view
+  // A third shelf scrolls: the focused one stays in view
   $effect(() => {
     focus
-    grid?.querySelector('.card.focused')?.scrollIntoView({ block: 'nearest' })
+    grid?.querySelector('.option.focused')?.scrollIntoView({ block: 'nearest' })
   })
 
   /** @param {number} next */
@@ -215,7 +208,7 @@
     /** @type {Array<{ button: import('../lib/ui/input.js').Action, label: string }>} */
     const list = []
     if (suggestions !== null) list.push({ button: 'a', label: onTypeCard ? t('Escribir') : t('Usar este') })
-    list.push({ button: 'y', label: t('Escribir el nombre') })
+    if (!onTypeCard) list.push({ button: 'y', label: t('Escribir') })
     if (!single) list.push({ button: 'x', label: t('Dejar como está') })
     if (pending.length > 1) list.push({ button: 'rb', label: t('Otro juego') })
     list.push({ button: 'b', label: t('Volver') })
@@ -248,37 +241,16 @@
   })
 </script>
 
-<header class="top">
-  <button class="back" onclick={() => dispatch('b')}>
-    <PadButton name="b" size={30} />
-    <Logo size={34} />
-  </button>
-
-  <div class="title-pill">
-    {#if pending.length > 1}
-      <button class="bumper" onclick={() => dispatch('lb')} aria-label={t('Juego anterior')}>
-        <PadButton name="lb" size={30} />
-      </button>
-    {/if}
-    <span class="pill-text">
-      {single ? t('Renombrar archivo') : t('Nombres de archivo')}
-      {#if !single && pending.length > 0}
-        <span class="counter">{t('{n} de {total}', { n: Math.min(gameIndex, pending.length - 1) + 1, total: pending.length })}</span>
-      {/if}
-    </span>
-    {#if pending.length > 1}
-      <button class="bumper" onclick={() => dispatch('rb')} aria-label={t('Juego siguiente')}>
-        <PadButton name="rb" size={30} />
-      </button>
-    {/if}
-  </div>
-
-  <Clock />
-</header>
+<PickerBar
+  title={single ? t('Renombrar archivo') : t('Nombres de archivo')}
+  index={Math.min(gameIndex, pending.length - 1)}
+  total={single || searching ? 0 : pending.length}
+  many={pending.length > 1 && !searching}
+/>
 
 {#if searching}
-  <section class="done">
-    <span class="done-icon"><span class="spinner big" aria-hidden="true"></span></span>
+  <section class="picker-done">
+    <span class="picker-done-icon"><span class="picker-spinner big" aria-hidden="true"></span></span>
     <h1>{t('Revisando nombres…')}</h1>
     <p>
       {t('Comparo cada archivo con los nombres estándar de libretro: {n} de {total} consolas.', {
@@ -288,8 +260,8 @@
     </p>
   </section>
 {:else if !game || !platform || !target}
-  <section class="done">
-    <span class="done-icon"><ChannelIcon id="rename" color="currentColor" size={110} /></span>
+  <section class="picker-done">
+    <span class="picker-done-icon"><ChannelIcon id="rename" color="currentColor" size={104} /></span>
     <h1>{!single && allFailed ? t('No pude revisar') : t('¡Listo!')}</h1>
     {#if single || !allFailed}
       <p>
@@ -299,7 +271,7 @@
       </p>
     {/if}
     {#if !single && renamer.reviewFailed.length > 0}
-      <p class="failed">
+      <p class="small">
         {t('No pude leer las listas de {consoles}: revisa la conexión a internet y vuelve a entrar.', {
           consoles: listJoin(renamer.reviewFailed.map((id) => getPlatform(id)?.shortName ?? id)),
         })}
@@ -307,92 +279,79 @@
     {/if}
   </section>
 {:else}
-  <section class="detail" style:--tint={platform.color}>
-    {#key game.id}
-      <div class="detail-cover">
-        <CoverArt {game} {platform} width={180} height={240} real />
-      </div>
-      <h1 class:long={game.name.length > 24}>{game.name}</h1>
-      <ul class="chips">
-        <li>{platform.shortName}</li>
-        {#if folder}<li>{t('Juego en carpeta')}</li>{/if}
-      </ul>
-      <p class="label">{folder ? t('Carpeta') : t('Archivo')}</p>
-      <p class="file">{shown(target.name)}</p>
-      <p class="label">{t('Nuevo nombre')}</p>
-      <p class="file new" class:empty={!suggestions?.[focus]}>
-        {suggestions?.[focus] ? shown(suggestions[focus].name) : t('El que escribas')}
-      </p>
-      <p class="ask">
-        {#if single}
-          {t('Elige su nombre estándar o presiona')} <PadButton name="y" size={28} /> {t('para escribirlo.')}
-        {:else}
-          {t('Este archivo no tiene su nombre estándar. ¿Es alguno de estos?')}
-        {/if}
-      </p>
-    {/key}
-  </section>
-
-  <section
-    class="choices"
-    aria-label={t('Nombres estándar')}
-    style:--box-w="{box.w}px"
-    style:--box-h="{box.h}px"
-    bind:this={grid}
-  >
-    {#if suggestions === null}
-      {#each { length: 6 } as _, i (i)}
-        <div class="card skeleton" style:--tint={platform.color}>
-          <span class="image"></span>
-          <span class="line"></span>
-        </div>
-      {/each}
-    {:else}
-      {#if suggestions.length === 0}
-        <div class="nothing">
-          <h2>{loadError ? t('No pude cargar los nombres') : t('No encontré su nombre estándar')}</h2>
-          <p>
-            {loadError ||
-              t('Puede ser un juego casero, un hack o una traducción. Si sabes cómo se llama, escríbelo.')}
-          </p>
-        </div>
+  <GameWall {game}>
+    <p class="what">{folder ? t('Carpeta') : t('Archivo')}</p>
+    <p class="thing">{shown(target.name)}</p>
+    <p class="what">{t('Nuevo nombre')}</p>
+    <p class="thing new">{suggestions?.[focus] ? shown(suggestions[focus].name) : t('El que escribas')}</p>
+    <p class="ask">
+      {#if single}
+        {t('Elige su nombre estándar o presiona')} <PadButton name="y" size={28} /> {t('para escribirlo.')}
+      {:else}
+        {t('Este archivo no tiene su nombre estándar. ¿Es alguno de estos?')}
       {/if}
-      {#each suggestions as s, i (s.name)}
-        <button
-          class="card focus-ring"
-          class:focused={i === focus}
-          style:--tint={platform.color}
-          onmouseenter={() => move(i)}
-          onclick={() => (i === focus ? choose() : move(i))}
-        >
-          <span class="image">
-            {#if broken.includes(s.url)}
-              <span class="no-image">{t('Sin vista previa')}</span>
-            {:else}
-              <img src={s.url} alt={s.title} decoding="async" onerror={() => (broken = [...broken, s.url])} />
-            {/if}
-            {#if s.region}<span class="region">{s.region}</span>{/if}
-            {#if busy === 'prepare' && i === focus}
-              <span class="saving"><span class="spinner" aria-hidden="true"></span></span>
-            {/if}
-          </span>
-          <span class="name">{s.name}</span>
-        </button>
-      {/each}
-      <button
-        class="card type focus-ring"
-        class:focused={onTypeCard}
-        style:--tint={platform.color}
-        onmouseenter={() => move(suggestions?.length ?? 0)}
-        onclick={() => (onTypeCard ? type() : move(suggestions?.length ?? 0))}
-      >
-        <span class="image">
-          <span class="type-icon"><ChannelIcon id="rename" color="currentColor" size={84} /></span>
-        </span>
-        <span class="name">{t('Escribir el nombre…')}</span>
+    </p>
+  </GameWall>
+
+  {#if suggestions?.length === 0}
+    <div class="picker-nothing">
+      <h2>{loadError ? t('No pude cargar los nombres') : t('No encontré su nombre estándar')}</h2>
+      <p>
+        {loadError || t('Puede ser un juego casero, un hack o una traducción. Si sabes cómo se llama, escríbelo.')}
+      </p>
+      <button class="write focus-ring focused" onclick={type}>
+        <ChannelIcon id="rename" color="currentColor" size={44} />
+        {t('Escribir el nombre…')}
       </button>
-    {/if}
-  </section>
+    </div>
+  {:else}
+    <section class="choices" aria-label={t('Nombres estándar')} style:--tint={platform.color} bind:this={grid}>
+      <div class="shelves">
+        {#if suggestions === null}
+          {#each { length: 8 } as _, i (i)}
+            <span class="option"><span class="stand"><span class="box waiting" style:width="{box.w}px" style:height="{box.h}px"></span></span></span>
+          {/each}
+        {:else}
+          {#each suggestions as s, i (s.name)}
+            <button
+              class="option"
+              class:focused={i === focus}
+              onmouseenter={() => move(i)}
+              onclick={() => (i === focus ? choose() : move(i))}
+            >
+              <span class="stand">
+                <span class="box focus-ring" class:focused={i === focus} style:width="{box.w}px" style:height="{box.h}px">
+                  {#if broken.includes(s.url)}
+                    <span class="no-image">{t('Sin vista previa')}</span>
+                  {:else}
+                    <img src={s.url} alt={s.title} decoding="async" onerror={() => (broken = [...broken, s.url])} />
+                  {/if}
+                  {#if s.region}<span class="region">{s.region}</span>{/if}
+                  {#if busy === 'prepare' && i === focus}
+                    <span class="saving"><span class="picker-spinner" aria-hidden="true"></span></span>
+                  {/if}
+                </span>
+              </span>
+              <span class="name">{s.name}</span>
+            </button>
+          {/each}
+          <button
+            class="option"
+            class:focused={onTypeCard}
+            onmouseenter={() => move(suggestions?.length ?? 0)}
+            onclick={() => (onTypeCard ? type() : move(suggestions?.length ?? 0))}
+          >
+            <span class="stand">
+              <span class="box own focus-ring" class:focused={onTypeCard} style:width="{box.w}px" style:height="{box.h}px">
+                <ChannelIcon id="rename" color="currentColor" size={78} />
+              </span>
+            </span>
+            <span class="name">{t('Escribir el nombre…')}</span>
+          </button>
+        {/if}
+      </div>
+    </section>
+  {/if}
 {/if}
 
 {#if confirming && target}
@@ -400,14 +359,16 @@
   <div class="backdrop">
     <section class="confirm" aria-label={folder ? t('¿Renombrar la carpeta?') : t('¿Renombrar el archivo?')}>
       <h2>{folder ? t('¿Renombrar la carpeta?') : t('¿Renombrar el archivo?')}</h2>
-      <p class="label">{t('Ahora')}</p>
-      <p class="file">{shown(target.name)}</p>
-      <p class="label">{t('Queda')}</p>
-      <p class="file new">{shown(confirming.name)}</p>
+      <dl>
+        <dt>{t('Ahora')}</dt>
+        <dd>{shown(target.name)}</dd>
+        <dt>{t('Queda')}</dt>
+        <dd class="new">{shown(confirming.name)}</dd>
+      </dl>
       {#if files > 1}
         <p class="note">{t('Y sus {n} discos, cada uno con su número.', { n: files })}</p>
       {/if}
-      <p class="label">{t('Se mueve con el nombre')}</p>
+      <h3>{t('Se mueve con el nombre')}</h3>
       <ul class="moving">
         {#each moving as line (line)}<li>{line}</li>{/each}
       </ul>
@@ -417,7 +378,7 @@
         </p>
       {/if}
       {#if busy === 'rename'}
-        <p class="working"><span class="spinner" aria-hidden="true"></span> {t('Renombrando…')}</p>
+        <p class="working"><span class="picker-spinner" aria-hidden="true"></span> {t('Renombrando…')}</p>
       {/if}
     </section>
 
@@ -451,277 +412,21 @@
 <HintBar {hints} />
 
 <style>
-  .top {
-    position: absolute;
-    top: 56px;
-    left: 112px;
-    right: 112px;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
+  .thing.new {
+    box-shadow: inset 0 0 0 4px var(--pop);
   }
-  .back {
+  .write {
     display: flex;
     align-items: center;
-    gap: 12px;
-    padding: 8px 22px 8px 10px;
-    border-radius: 999px;
+    gap: 18px;
+    margin-top: 40px;
+    padding: 16px 32px 16px 24px;
+    border-radius: 22px;
     background: var(--cloud);
-  }
-  .title-pill {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    padding: 8px;
-    border-radius: 999px;
-    background: rgb(var(--glass) / 0.65);
-  }
-  .bumper {
-    padding: 0 8px;
-  }
-  .pill-text {
-    display: flex;
-    align-items: center;
-    gap: 14px;
-    padding: 8px 24px 6px;
-    border-radius: 999px;
-    background: var(--ink);
-    color: var(--cloud);
     font-family: var(--font-display);
     font-weight: 700;
-    font-size: 26px;
-  }
-  .counter {
-    padding: 2px 12px 0;
-    border-radius: 999px;
-    background: color-mix(in oklab, var(--cloud) 18%, transparent);
-    font-size: 22px;
-  }
-
-  /* ── Game ────────────────────────────── */
-  .detail {
-    position: absolute;
-    left: 112px;
-    top: 170px;
-    width: 600px;
-    height: 790px;
-    padding: 36px 44px 34px;
-    display: flex;
-    flex-direction: column;
-    border-radius: 48px;
-    background: var(--cloud);
-    box-shadow: 0 30px 60px -40px rgb(var(--shadow) / 0.5);
-  }
-  .detail-cover {
-    align-self: flex-start;
-  }
-  .detail-cover :global(.cover) {
-    border-radius: 24px;
-  }
-  .detail h1 {
-    margin: 22px 0 0;
-    font-family: var(--font-display);
-    font-weight: 800;
-    font-size: 46px;
-    line-height: 1;
-    letter-spacing: -0.02em;
-    text-wrap: balance;
-  }
-  .detail h1.long {
-    font-size: 38px;
-  }
-  .chips {
-    display: flex;
-    gap: 8px;
-    list-style: none;
-    margin: 14px 0 0;
-    padding: 0;
-  }
-  .chips li {
-    padding: 4px 16px 6px;
-    border-radius: 999px;
-    background: color-mix(in oklab, var(--tint) 18%, var(--cloud));
-    font-weight: 700;
-    font-size: 22px;
-  }
-  .label {
-    margin: 18px 0 0;
-    font-weight: 700;
-    font-size: 22px;
-    letter-spacing: 0.04em;
-    text-transform: uppercase;
-    color: var(--ink-soft);
-  }
-  .file {
-    margin: 6px 0 0;
-    padding: 10px 16px;
-    border-radius: 16px;
-    background: var(--sky);
-    font-size: 22px;
-    line-height: 1.3;
-    color: var(--ink-soft);
-    overflow-wrap: anywhere;
-  }
-  .file.new {
-    background: color-mix(in oklab, var(--pop) 14%, var(--cloud));
-    color: var(--ink);
-    font-weight: 700;
-  }
-  .file.new.empty {
-    font-weight: 400;
-    color: var(--ink-soft);
-  }
-  .ask {
-    margin: auto 0 0;
-    padding-top: 14px;
-    font-size: 23px;
-    line-height: 1.4;
-    color: var(--ink-soft);
-  }
-
-  /* ── Names ───────────────────────────── */
-  /* the room for the focus ring is padding: the grid scrolls without cutting it,
-     and a third row fades out at the bottom */
-  .choices {
-    position: absolute;
-    left: 752px;
-    right: 88px;
-    top: 134px;
-    bottom: 140px;
-    padding: 36px 24px 34px;
-    mask-image: linear-gradient(to bottom, #000 calc(100% - 30px), transparent);
-    display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    gap: 48px 40px;
-    align-content: start;
-    overflow-y: auto;
-    scrollbar-width: none;
-  }
-  .card {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 12px;
-    padding: 16px 16px 18px;
-    border-radius: 34px;
-    background: var(--cloud);
-    scroll-margin: 36px 24px 34px;
-  }
-  .image {
-    position: relative;
-    display: grid;
-    place-items: end center;
-    width: 100%;
-    height: 210px;
-  }
-  .image img,
-  .no-image {
-    width: var(--box-w);
-    height: var(--box-h);
-    border-radius: 18px;
-    object-fit: cover;
-    background: color-mix(in oklab, var(--tint) 25%, var(--cloud));
-  }
-  .no-image {
-    display: grid;
-    place-items: center;
-    font-weight: 700;
-    font-size: 22px;
-    color: var(--ink-soft);
-  }
-  .region {
-    position: absolute;
-    left: 6px;
-    bottom: 8px;
-    padding: 3px 12px 5px;
-    border-radius: 999px;
-    background: var(--ink);
-    color: var(--cloud);
-    font-weight: 700;
-    font-size: 20px;
-  }
-  .saving {
-    position: absolute;
-    inset: 0;
-    display: grid;
-    place-items: center;
-    border-radius: 18px;
-    background: color-mix(in oklab, var(--cloud) 70%, transparent);
-  }
-  .name {
-    width: 100%;
-    font-family: var(--font-display);
-    font-weight: 700;
-    font-size: 22px;
-    line-height: 1.15;
-    text-align: center;
-    overflow-wrap: anywhere;
-    display: -webkit-box;
-    -webkit-line-clamp: 3;
-    line-clamp: 3;
-    -webkit-box-orient: vertical;
-    overflow: hidden;
-    min-height: 3.45em;
-  }
-  .type .image {
-    place-items: center;
-  }
-  .type-icon {
-    display: grid;
-    place-items: center;
-    width: 150px;
-    height: 150px;
-    border-radius: 50%;
-    background: var(--sky);
-    color: var(--ink);
-  }
-  .type.focused .type-icon {
-    background: var(--pop);
-    color: var(--on-color);
-  }
-  .skeleton .image {
-    border-radius: 18px;
-    background: color-mix(in oklab, var(--tint) 18%, var(--cloud));
-    animation: pulse 900ms ease-in-out infinite alternate;
-  }
-  .skeleton .line {
-    width: 70%;
-    height: 22px;
-    margin: 6px 0 14px;
-    border-radius: 999px;
-    background: var(--sky);
-  }
-  .nothing {
-    grid-column: 1 / -1;
-    padding: 40px 48px;
-    border-radius: 40px;
-    background: var(--cloud);
-  }
-  .nothing h2 {
-    margin: 0;
-    font-family: var(--font-display);
-    font-weight: 800;
-    font-size: 40px;
-  }
-  .nothing p {
-    margin: 14px 0 0;
-    font-size: 25px;
-    line-height: 1.45;
-    color: var(--ink-soft);
-  }
-  .spinner {
-    display: inline-block;
-    width: 26px;
-    height: 26px;
-    border-radius: 50%;
-    border: 5px solid var(--pop-soft);
-    border-top-color: var(--pop);
-    animation: spin 700ms linear infinite;
-  }
-  .spinner.big {
-    width: 84px;
-    height: 84px;
-    border-width: 12px;
+    font-size: 30px;
+    line-height: 1.1;
   }
 
   /* ── Confirm ─────────────────────────── */
@@ -730,106 +435,94 @@
     inset: 0;
     display: grid;
     place-items: center;
-    background: rgb(var(--shadow) / 0.45);
+    background: rgb(var(--shadow) / 0.5);
     z-index: 12;
     animation: fade 160ms ease both;
   }
   .confirm {
-    width: 900px;
-    padding: 44px 52px 48px;
-    border-radius: 48px;
+    width: 960px;
+    padding: 46px 56px 50px;
+    border-radius: 36px;
     background: var(--cloud);
     box-shadow: 0 40px 80px -40px rgb(var(--shadow) / 0.7);
     animation: pop 260ms var(--spring) both;
   }
   .confirm h2 {
-    margin: 0 0 6px;
+    margin: 0;
     font-family: var(--font-display);
     font-weight: 800;
-    font-size: 44px;
+    font-size: 48px;
+    line-height: 1.1;
   }
-  .confirm .file {
-    font-size: 24px;
+  dl {
+    display: grid;
+    grid-template-columns: 116px 1fr;
+    align-items: baseline;
+    gap: 14px 12px;
+    margin: 22px 0 0;
   }
-  .note {
-    margin: 12px 0 0;
-    font-size: 22px;
+  dt {
+    font-weight: 700;
+    font-size: 25px;
     color: var(--ink-soft);
   }
-  .moving {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 10px;
-    list-style: none;
-    margin: 10px 0 0;
-    padding: 0;
-  }
-  .moving li {
-    padding: 6px 16px 8px;
-    border-radius: 999px;
+  dd {
+    margin: 0;
+    padding: 9px 16px 10px;
+    border-radius: 12px;
     background: var(--sky);
+    font-size: 25px;
+    line-height: 1.3;
+    overflow-wrap: anywhere;
+  }
+  dd.new {
     font-weight: 700;
-    font-size: 22px;
+    box-shadow: inset 0 0 0 4px var(--pop);
+  }
+  .note {
+    margin: 12px 0 0 128px;
+    font-size: 23px;
+    color: var(--ink-soft);
+  }
+  .confirm h3 {
+    margin: 34px 0 0;
+    font-family: var(--font-display);
+    font-weight: 700;
+    font-size: 29px;
+    line-height: 1.1;
+  }
+  .moving {
+    display: grid;
+    gap: 6px;
+    list-style: none;
+    margin: 12px 0 0;
+    padding: 0;
+    font-size: 25px;
+    line-height: 1.3;
+  }
+  .moving li::before {
+    content: '✓';
+    margin-right: 14px;
+    font-weight: 800;
+    color: var(--ok-ink);
   }
   .warn {
-    margin: 22px 0 0;
-    padding: 14px 20px;
-    border-radius: 20px;
-    background: color-mix(in oklab, var(--sun) 35%, var(--cloud));
-    font-size: 22px;
+    margin: 26px 0 0;
+    padding: 16px 22px 18px;
+    border-radius: 18px;
+    background: var(--sun);
+    font-size: 24px;
     line-height: 1.4;
   }
   .working {
     display: flex;
     align-items: center;
-    gap: 12px;
-    margin: 22px 0 0;
+    gap: 14px;
+    margin: 24px 0 0;
     font-weight: 700;
-    font-size: 22px;
+    font-size: 24px;
   }
 
-  /* ── Finished ────────────────────────── */
-  .done {
-    position: absolute;
-    left: 112px;
-    top: 260px;
-    max-width: 1100px;
-  }
-  .done-icon {
-    display: grid;
-    place-items: center;
-    width: 180px;
-    height: 180px;
-    border-radius: 50%;
-    background: var(--sun);
-  }
-  .done h1 {
-    margin: 36px 0 0;
-    font-family: var(--font-display);
-    font-weight: 800;
-    font-size: 84px;
-    line-height: 1;
-  }
-  .done p {
-    margin: 22px 0 0;
-    font-size: 30px;
-    line-height: 1.5;
-    color: var(--ink-soft);
-  }
-  .done p.failed {
-    font-size: 25px;
-  }
-
-  @keyframes spin {
-    to {
-      transform: rotate(360deg);
-    }
-  }
-  @keyframes pulse {
-    to {
-      opacity: 0.55;
-    }
-  }
   @keyframes fade {
     from {
       opacity: 0;

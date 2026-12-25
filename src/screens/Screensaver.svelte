@@ -6,14 +6,15 @@
    * (core/saverOrder.js), and all of them show before any repeats.
    *
    *   - fan art: full screen
-   *   - a screenshot or title screen: framed, over a blurred copy of itself
-   *     (they're usually small and would look blurry full screen)
-   *   - without backgrounds: the covers; without covers, it only dims
+   *   - a screenshot or title screen: framed on the shelf at night, with its box in
+   *     front (they're usually small and would look blurry full screen)
+   *   - without backgrounds: the boxes; without covers, it only dims
    *
    *   A  play the one on screen        any other button  back
    */
   import { untrack } from 'svelte'
   import { fade } from 'svelte/transition'
+  import { fitBox } from '../lib/core/boxes.js'
   import { getPlatform } from '../lib/core/platforms.js'
   import { saverOrder } from '../lib/core/saverOrder.js'
   import { t } from '../lib/i18n/i18n.svelte.js'
@@ -80,33 +81,35 @@
     {#key index}
       <!-- The new one comes in under the previous one, which fades on top: a
            clean crossfade, without going through black -->
-      <div class="slide" out:fade={{ duration: 1400 }}>
-        {#if pool.mode === 'background'}
-          {#if full}
-            <img class="pan" class:alt={index % 2 === 1} src={game.background} alt="" />
-          {:else}
-            <img class="wash" src={game.background} alt="" />
-            <div class="frame">
-              <img class="pan" class:alt={index % 2 === 1} src={game.background} alt="" />
-            </div>
-          {/if}
+      <div class="slide" out:fade={{ duration: 1400 }} style:--c={platform.color}>
+        {#if full}
+          <img class="pan" class:alt={index % 2 === 1} src={game.background} alt="" />
+          <div class="shade"></div>
         {:else}
-          <img class="wash" src={game.cover} alt="" />
-          <div class="box">
-            <CoverArt {game} {platform} width={500} height={660} showTitle={false} real />
+          <div class="night"></div>
+          <div class="stand">
+            {#if pool.mode === 'background'}
+              {@const box = fitBox(platform.coverAspect, 330, 400)}
+              {#if game.cover}
+                <div class="box front"><CoverArt {game} {platform} width={box.w} height={box.h} /></div>
+              {/if}
+              <div class="frame">
+                <div class="picture"><img class="pan" class:alt={index % 2 === 1} src={game.background} alt="" /></div>
+              </div>
+            {:else}
+              {@const box = fitBox(platform.coverAspect, 720, 700)}
+              <div class="box alone"><CoverArt {game} {platform} width={box.w} height={box.h} /></div>
+            {/if}
           </div>
+          <div class="board"></div>
         {/if}
-        <div class="shade" class:full></div>
         <div class="caption">
           {#if logo}
             <img class="logo" src={logo} alt={game.name} />
           {:else}
             <h1 class:long={game.name.length > 22}>{game.name}</h1>
           {/if}
-          <p>
-            <span class="chip" style:background={platform.color} style:color={platform.ink}>{platform.name}</span>
-            {#if game.year}<span class="year">{game.year}</span>{/if}
-          </p>
+          <p>{platform.name}{game.year ? `, ${game.year}` : ''}</p>
         </div>
       </div>
     {/key}
@@ -163,55 +166,61 @@
       transform: scale(1.04) translate(-1.2%, 0.6%);
     }
   }
-  /* the same image, small, enlarged and heavily blurred: as the background */
-  .wash {
+
+  /* the console's wall with the lights off, but for the lamp over the shelf */
+  .night {
     position: absolute;
-    left: -30px;
-    top: -30px;
-    width: 500px;
-    height: 290px;
-    object-fit: cover;
-    transform: scale(4);
-    transform-origin: 0 0;
-    filter: blur(8px) saturate(1.3) brightness(0.7);
+    inset: 0;
+    background:
+      radial-gradient(1100px 820px at 68% 30%, color-mix(in oklab, var(--c) 34%, transparent), transparent),
+      color-mix(in oklab, var(--c) 26%, #0a0d16);
   }
-  .frame {
+  .board {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 128px;
+    height: 36px;
+    background: color-mix(in oklab, var(--c) 30%, black);
+    border-top: 4px solid color-mix(in oklab, var(--c) 62%, black);
+  }
+  .stand {
     position: absolute;
     right: 112px;
-    top: 170px; /* below the clock */
-    width: 1040px;
-    height: 780px;
+    bottom: 164px;
+    display: flex;
+    align-items: flex-end;
+  }
+  .frame {
+    width: 960px;
+    height: 730px;
+    padding: 14px 14px 0;
+    border-radius: 14px 14px 0 0;
+    background: #e9eef6;
+    box-shadow: 0 0 60px -10px rgb(0 0 0 / 0.6);
+  }
+  .picture {
+    position: relative;
+    height: 100%;
     overflow: hidden;
-    border-radius: 44px;
-    box-shadow:
-      0 0 0 8px rgb(255 255 255 / 0.9),
-      0 40px 80px -30px rgb(0 0 0 / 0.7);
+    border-radius: 6px 6px 0 0;
   }
   .box {
-    position: absolute;
-    right: 200px;
-    top: 50%;
-    translate: 0 -50%;
-    animation: float 9s ease-in-out both;
+    flex: none;
+    border-radius: 12px;
+    box-shadow: 14px 0 34px -14px rgb(0 0 0 / 0.7);
   }
-  .box :global(.cover) {
-    border-radius: 40px;
-    box-shadow: 0 50px 90px -30px rgb(0 0 0 / 0.75);
+  .box.front {
+    z-index: 1;
+    margin-right: -120px;
   }
-  @keyframes float {
-    from {
-      transform: translateY(12px) scale(0.98);
-    }
-    to {
-      transform: translateY(-12px) scale(1.02);
-    }
+  .box.alone {
+    margin-right: 90px;
   }
+
   .shade {
     position: absolute;
     inset: 0;
-    background: linear-gradient(90deg, rgb(10 14 22 / 0.75) 0%, rgb(10 14 22 / 0.2) 45%, transparent 70%);
-  }
-  .shade.full {
     background:
       linear-gradient(0deg, rgb(10 14 22 / 0.8) 0%, transparent 45%),
       linear-gradient(90deg, rgb(10 14 22 / 0.5) 0%, transparent 50%);
@@ -219,8 +228,8 @@
   .caption {
     position: absolute;
     left: 112px;
-    bottom: 150px;
-    max-width: 560px;
+    bottom: 200px;
+    max-width: 520px;
   }
   .caption h1 {
     margin: 0;
@@ -233,37 +242,30 @@
     text-shadow: 0 6px 24px rgb(0 0 0 / 0.5);
   }
   .caption h1.long {
-    font-size: 60px;
+    font-size: 56px;
   }
   .logo {
     display: block;
-    max-width: 540px;
+    max-width: 500px;
     max-height: 220px;
     object-fit: contain;
     object-position: left bottom;
     filter: drop-shadow(0 6px 18px rgb(0 0 0 / 0.55));
   }
   .caption p {
-    display: flex;
-    align-items: center;
-    gap: 14px;
-    margin: 24px 0 0;
-  }
-  .chip {
-    padding: 6px 20px 8px;
-    border-radius: 999px;
-    font-weight: 800;
-    font-size: 24px;
-  }
-  .year {
+    margin: 18px 0 0;
     font-weight: 700;
-    font-size: 26px;
-    opacity: 0.85;
+    font-size: 28px;
+    line-height: 1.2;
+    color: rgb(255 255 255 / 0.86);
   }
   .clock {
     position: absolute;
-    top: 56px;
+    top: 52px;
     right: 112px;
+    height: 76px;
+    display: flex;
+    align-items: center;
     text-shadow: 0 2px 12px rgb(0 0 0 / 0.5);
   }
   .clock :global(.date) {

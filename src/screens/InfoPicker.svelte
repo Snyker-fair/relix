@@ -13,15 +13,14 @@
   import { getPlatform } from '../lib/core/platforms.js'
   import { listJoin, plural, t, tn } from '../lib/i18n/i18n.svelte.js'
   import ChannelIcon from '../lib/ui/ChannelIcon.svelte'
-  import Clock from '../lib/ui/Clock.svelte'
-  import CoverArt from '../lib/ui/CoverArt.svelte'
   import { gameInfo } from '../lib/ui/gameInfo.svelte.js'
+  import GameWall from '../lib/ui/GameWall.svelte'
   import HintBar from '../lib/ui/HintBar.svelte'
-  import { dispatch, pushHandler } from '../lib/ui/input.js'
+  import { pushHandler } from '../lib/ui/input.js'
   import { library } from '../lib/ui/library.svelte.js'
-  import Logo from '../lib/ui/Logo.svelte'
-  import PadButton from '../lib/ui/PadButton.svelte'
+  import PickerBar from '../lib/ui/PickerBar.svelte'
   import { sound } from '../lib/ui/sound.js'
+  import './pickers.css'
 
   /**
    * gameId: a single game (from the Y menu)
@@ -139,15 +138,11 @@
     onToast(t('{game} queda sin información', { game: game.name }))
   }
 
-  /** The focused candidate's data, as chips */
+  /** The focused candidate's data: what kind of game it is, who made it and when */
   const facts = $derived.by(() => {
-    if (!focused) return []
+    if (!focused) return ''
     const info = focused.info
-    return [
-      focused.year ? String(focused.year) : '',
-      info.genre ?? '',
-      info.developer ?? '',
-    ].filter(Boolean)
+    return [info.genre ?? '', info.developer ?? '', focused.year ? String(focused.year) : ''].filter(Boolean).join(', ')
   })
 
   /** @type {Array<{ button: import('../lib/ui/input.js').Action, label: string }>} */
@@ -175,37 +170,16 @@
   )
 </script>
 
-<header class="top">
-  <button class="back" onclick={() => dispatch('b')}>
-    <PadButton name="b" size={30} />
-    <Logo size={34} />
-  </button>
-
-  <div class="title-pill">
-    {#if pending.length > 1 && !searching}
-      <button class="bumper" onclick={() => dispatch('lb')} aria-label={t('Juego anterior')}>
-        <PadButton name="lb" size={30} />
-      </button>
-    {/if}
-    <span class="pill-text">
-      {single ? t('Información del juego') : t('Información de los juegos')}
-      {#if !single && !searching && pending.length > 0}
-        <span class="counter">{t('{n} de {total}', { n: Math.min(gameIndex, pending.length - 1) + 1, total: pending.length })}</span>
-      {/if}
-    </span>
-    {#if pending.length > 1 && !searching}
-      <button class="bumper" onclick={() => dispatch('rb')} aria-label={t('Juego siguiente')}>
-        <PadButton name="rb" size={30} />
-      </button>
-    {/if}
-  </div>
-
-  <Clock />
-</header>
+<PickerBar
+  title={single ? t('Información del juego') : t('Información de los juegos')}
+  index={Math.min(gameIndex, pending.length - 1)}
+  total={single || searching ? 0 : pending.length}
+  many={pending.length > 1 && !searching}
+/>
 
 {#if searching}
-  <section class="done">
-    <span class="done-icon"><span class="spinner big" aria-hidden="true"></span></span>
+  <section class="picker-done">
+    <span class="picker-done-icon"><span class="picker-spinner big" aria-hidden="true"></span></span>
     <h1>{t('Buscando información…')}</h1>
     <p>
       {gameInfo.finding?.console
@@ -220,8 +194,8 @@
   </section>
 {:else if !game || !platform}
   {@const result = gameInfo.result}
-  <section class="done">
-    <span class="done-icon"><ChannelIcon id="info" color="currentColor" size={110} /></span>
+  <section class="picker-done">
+    <span class="picker-done-icon"><ChannelIcon id="info" color="currentColor" size={104} /></span>
     <h1>{t('¡Listo!')}</h1>
     {#if single}
       <p>{t('Ese juego ya no está en la biblioteca.')}</p>
@@ -241,7 +215,7 @@
         </p>
       {/if}
       {#if result.failed.length > 0}
-        <p class="small failed">
+        <p class="small">
           {t('No pude buscar en {consoles}: revisa la conexión a internet y vuelve a entrar.', {
             consoles: listJoin(gameInfo.consoleNames(result.failed)),
           })}
@@ -250,74 +224,63 @@
     {/if}
   </section>
 {:else}
-  <section class="detail" style:--tint={platform.color}>
-    {#key game.id}
-      <div class="detail-cover">
-        <CoverArt {game} {platform} width={180} height={240} real />
-      </div>
-      <h1 class:long={game.name.length > 24}>{game.name}</h1>
-      <ul class="chips">
-        <li>{platform.shortName}</li>
-      </ul>
-      <p class="label">{t('Le falta')}</p>
-      <ul class="missing">
-        {#each missing as field (field)}<li>{t(INFO_FIELD_NAMES[field])}</li>{/each}
-      </ul>
-      <p class="label">{t('Archivo')}</p>
-      <p class="file">{game.path.split('/').pop()}</p>
-      <p class="ask">
-        {#if sure}
-          {t('Encontré este juego en Wikipedia. Solo se agrega lo que le falta: no se reemplaza nada.')}
-        {:else if single}
-          {t('Elige cuál es. Solo se agrega lo que le falta: no se reemplaza nada.')}
-        {:else}
-          {t('No estuve seguro de cuál es este juego. ¿Es alguno de estos?')}
-        {/if}
-      </p>
-    {/key}
-  </section>
-
-  <section class="choices" aria-label={t('Resultados de Wikipedia')}>
-    {#if candidates === null}
-      {#each { length: 4 } as _, i (i)}
-        <div class="row skeleton"><span class="line"></span><span class="line short"></span></div>
-      {/each}
-      <p class="wait">{t('Buscando en Wikipedia…')}</p>
-    {:else if candidates.length === 0}
-      <div class="nothing">
-        <h2>{loadError ? t('No pude buscar') : t('No encontré este juego')}</h2>
-        <p>
-          {loadError || t('Puede ser un juego casero, un hack o una traducción, o tener otro nombre en Wikipedia.')}
-        </p>
-      </div>
-    {:else}
-      {#each candidates as c, i (c.id)}
-        <button
-          class="row focus-ring"
-          class:focused={i === focus}
-          style:--tint={platform.color}
-          onmouseenter={() => move(i)}
-          onclick={() => (i === focus ? choose() : move(i))}
-        >
-          <span class="title">{c.title || c.id}</span>
-          <span class="meta">
-            {#if c.id === sure?.id}<span class="sure">{t('Coincide')}</span>{/if}
-            {c.summary || (c.year ?? '')}
-          </span>
-          {#if saving && i === focus}<span class="spinner" aria-hidden="true"></span>{/if}
-        </button>
-      {/each}
+  <GameWall {game}>
+    {#if missing.length > 0}
+      <p class="what">{t('Le falta')}</p>
+      <p class="missing">{listJoin(missing.map((field, i) => (i > 0 ? t(INFO_FIELD_NAMES[field]).toLowerCase() : t(INFO_FIELD_NAMES[field]))))}</p>
     {/if}
-  </section>
+    <p class="what">{t('Archivo')}</p>
+    <p class="thing">{game.path.split('/').pop()}</p>
+    <p class="ask">
+      {#if sure}
+        {t('Encontré este juego en Wikipedia. Solo se agrega lo que le falta: no se reemplaza nada.')}
+      {:else if single}
+        {t('Elige cuál es. Solo se agrega lo que le falta: no se reemplaza nada.')}
+      {:else}
+        {t('No estuve seguro de cuál es este juego. ¿Es alguno de estos?')}
+      {/if}
+    </p>
+  </GameWall>
+
+  {#if candidates?.length === 0}
+    <div class="picker-nothing">
+      <h2>{loadError ? t('No pude buscar') : t('No encontré este juego')}</h2>
+      <p>
+        {loadError || t('Puede ser un juego casero, un hack o una traducción, o tener otro nombre en Wikipedia.')}
+      </p>
+    </div>
+  {:else}
+    <section class="results" aria-label={t('Resultados de Wikipedia')}>
+      {#if candidates === null}
+        {#each { length: 4 } as _, i (i)}
+          <div class="row waiting"><span></span><span></span></div>
+        {/each}
+        <p class="wait">{t('Buscando en Wikipedia…')}</p>
+      {:else}
+        {#each candidates as c, i (c.id)}
+          <button
+            class="row focus-ring"
+            class:focused={i === focus}
+            onmouseenter={() => move(i)}
+            onclick={() => (i === focus ? choose() : move(i))}
+          >
+            <strong>{c.title || c.id}</strong>
+            <span class="meta">
+              {#if c.id === sure?.id}<b>{t('Coincide')}</b>{/if}
+              {c.summary || (c.year ?? '')}
+            </span>
+            {#if saving && i === focus}<span class="picker-spinner" aria-hidden="true"></span>{/if}
+          </button>
+        {/each}
+      {/if}
+    </section>
+  {/if}
 
   {#if focused}
-    <section class="preview" aria-label={focused.title}>
+    <!-- What would be added, as it reads in the encyclopedia -->
+    <section class="article" aria-label={focused.title}>
       <h2>{focused.title || focused.id}</h2>
-      {#if facts.length > 0}
-        <ul class="facts">
-          {#each facts as fact (fact)}<li>{fact}</li>{/each}
-        </ul>
-      {/if}
+      {#if facts}<p class="facts">{facts}</p>{/if}
       {#if focused.info.desc}
         <p class="desc">{focused.info.desc}</p>
       {:else}
@@ -330,143 +293,19 @@
 <HintBar {hints} />
 
 <style>
-  .top {
-    position: absolute;
-    top: 56px;
-    left: 112px;
-    right: 112px;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-  }
-  .back {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    padding: 8px 22px 8px 10px;
-    border-radius: 999px;
-    background: var(--cloud);
-  }
-  .title-pill {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    padding: 8px;
-    border-radius: 999px;
-    background: rgb(var(--glass) / 0.65);
-  }
-  .bumper {
-    padding: 0 8px;
-  }
-  .pill-text {
-    display: flex;
-    align-items: center;
-    gap: 14px;
-    padding: 8px 24px 6px;
-    border-radius: 999px;
-    background: var(--ink);
-    color: var(--cloud);
-    font-family: var(--font-display);
-    font-weight: 700;
-    font-size: 26px;
-  }
-  .counter {
-    padding: 2px 12px 0;
-    border-radius: 999px;
-    background: color-mix(in oklab, var(--cloud) 18%, transparent);
-    font-size: 22px;
-  }
-
-  /* ── Game ────────────────────────────── */
-  .detail {
-    position: absolute;
-    left: 112px;
-    top: 170px;
-    width: 560px;
-    height: 790px;
-    padding: 36px 40px 34px;
-    display: flex;
-    flex-direction: column;
-    border-radius: 48px;
-    background: var(--cloud);
-    box-shadow: 0 30px 60px -40px rgb(var(--shadow) / 0.5);
-  }
-  .detail-cover {
-    align-self: flex-start;
-  }
-  .detail-cover :global(.cover) {
-    border-radius: 24px;
-  }
-  .detail h1 {
-    margin: 22px 0 0;
-    font-family: var(--font-display);
-    font-weight: 800;
-    font-size: 46px;
-    line-height: 1;
-    letter-spacing: -0.02em;
-    text-wrap: balance;
-  }
-  .detail h1.long {
-    font-size: 38px;
-  }
-  .chips,
-  .missing,
-  .facts {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 8px;
-    list-style: none;
-    margin: 14px 0 0;
-    padding: 0;
-  }
-  .chips li,
-  .missing li,
-  .facts li {
-    padding: 4px 16px 6px;
-    border-radius: 999px;
-    background: color-mix(in oklab, var(--tint, var(--pop)) 18%, var(--cloud));
-    font-weight: 700;
-    font-size: 22px;
-  }
   .missing {
-    margin-top: 8px;
-  }
-  .missing li {
-    background: var(--sky);
-    font-weight: 600;
-  }
-  .label {
-    margin: 18px 0 0;
+    margin: 2px 0 0;
     font-weight: 700;
-    font-size: 22px;
-    letter-spacing: 0.04em;
-    text-transform: uppercase;
-    color: var(--ink-soft);
-  }
-  .file {
-    margin: 6px 0 0;
-    padding: 10px 16px;
-    border-radius: 16px;
-    background: var(--sky);
-    font-size: 22px;
+    font-size: 27px;
     line-height: 1.3;
-    color: var(--ink-soft);
-    overflow-wrap: anywhere;
-  }
-  .ask {
-    margin: auto 0 0;
-    padding-top: 14px;
-    font-size: 23px;
-    line-height: 1.4;
-    color: var(--ink-soft);
   }
 
-  /* ── Results ─────────────────────────── */
-  .choices {
+  /* ── The results: flat rows; the focused one, a card ── */
+  .results {
     position: absolute;
-    left: 712px;
-    top: 170px;
-    width: 470px;
+    left: 736px;
+    top: 160px;
+    width: 460px;
     display: flex;
     flex-direction: column;
     gap: 14px;
@@ -475,179 +314,125 @@
     position: relative;
     display: flex;
     flex-direction: column;
-    gap: 4px;
-    padding: 18px 26px 20px;
-    border-radius: 28px;
-    background: var(--cloud);
+    gap: 2px;
+    padding: 14px 20px 16px 16px;
+    border-radius: 20px;
     text-align: left;
   }
-  .row .title {
+  .row + .row::before {
+    content: '';
+    position: absolute;
+    left: 16px;
+    right: 16px;
+    top: -8px;
+    height: 2px;
+    background: var(--sky-deep);
+  }
+  .row.focused::before,
+  .row.focused + .row::before {
+    opacity: 0;
+  }
+  .row.focus-ring.focused {
+    background: var(--cloud);
+    transform: none;
+    box-shadow:
+      0 0 0 5px var(--ring-gap),
+      0 0 0 11px var(--pop);
+  }
+  .row strong {
     font-family: var(--font-display);
     font-weight: 700;
-    font-size: 26px;
-    line-height: 1.15;
+    font-size: 28px;
+    line-height: 1.12;
     display: -webkit-box;
     -webkit-line-clamp: 2;
     line-clamp: 2;
     -webkit-box-orient: vertical;
     overflow: hidden;
   }
-  .row .meta {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    font-size: 22px;
+  .meta {
+    display: block;
+    font-size: 23px;
+    line-height: 1.3;
     color: var(--ink-soft);
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
   }
-  .sure {
-    flex: none;
-    padding: 2px 12px 4px;
+  .meta b {
+    margin-right: 8px;
+    padding: 1px 12px 3px;
     border-radius: 999px;
-    background: var(--pop);
-    color: var(--on-color);
+    background: var(--ok-bg);
+    color: var(--ok-ink);
     font-weight: 700;
-    font-size: 20px;
+    font-size: 21px;
   }
-  .row .spinner {
+  .row .picker-spinner {
     position: absolute;
-    right: 22px;
+    right: 20px;
     top: 50%;
-    margin-top: -13px;
+    margin-top: -14px;
   }
-  .skeleton {
-    height: 96px;
-    justify-content: center;
+  .row.waiting {
     gap: 12px;
+    height: 88px;
+    justify-content: center;
   }
-  .skeleton .line {
+  .row.waiting span {
     width: 70%;
     height: 22px;
     border-radius: 999px;
-    background: var(--sky);
-    animation: pulse 900ms ease-in-out infinite alternate;
+    background: var(--sky-deep);
+    animation: picker-pulse 900ms ease-in-out infinite alternate;
   }
-  .skeleton .line.short {
+  .row.waiting span + span {
     width: 40%;
     height: 16px;
   }
   .wait {
-    margin: 8px 10px 0;
-    font-size: 22px;
-    color: var(--ink-soft);
-  }
-  .nothing {
-    padding: 36px 40px;
-    border-radius: 36px;
-    background: var(--cloud);
-  }
-  .nothing h2 {
-    margin: 0;
-    font-family: var(--font-display);
-    font-weight: 800;
-    font-size: 36px;
-  }
-  .nothing p {
-    margin: 12px 0 0;
-    font-size: 23px;
-    line-height: 1.45;
+    margin: 4px 16px 0;
+    font-size: 24px;
     color: var(--ink-soft);
   }
 
-  .preview {
+  /* ── The focused one ── */
+  .article {
     position: absolute;
-    left: 1214px;
+    left: 1252px;
     right: 112px;
-    top: 170px;
-    height: 790px;
-    padding: 34px 38px;
+    top: 172px;
+    bottom: 116px;
     display: flex;
     flex-direction: column;
-    border-radius: 48px;
-    background: var(--cloud);
-    box-shadow: 0 30px 60px -40px rgb(var(--shadow) / 0.5);
   }
-  .preview h2 {
+  .article h2 {
     margin: 0;
     font-family: var(--font-display);
     font-weight: 800;
-    font-size: 34px;
-    line-height: 1.1;
+    font-size: 40px;
+    line-height: 1.05;
+    text-wrap: balance;
   }
-  .facts li {
-    font-size: 20px;
+  .facts {
+    margin: 8px 0 0;
+    font-weight: 700;
+    font-size: 24px;
+    line-height: 1.3;
+    color: var(--ink-soft);
   }
   .desc {
     margin: 18px 0 0;
-    font-size: 22px;
-    line-height: 1.5;
+    font-size: 25px;
+    line-height: 1.45;
     white-space: pre-line;
     display: -webkit-box;
-    -webkit-line-clamp: 15;
-    line-clamp: 15;
+    -webkit-line-clamp: 17;
+    line-clamp: 17;
     -webkit-box-orient: vertical;
     overflow: hidden;
   }
   .desc.empty {
     color: var(--ink-soft);
-  }
-  .spinner {
-    display: inline-block;
-    width: 26px;
-    height: 26px;
-    border-radius: 50%;
-    border: 5px solid var(--pop-soft);
-    border-top-color: var(--pop);
-    animation: spin 700ms linear infinite;
-  }
-  .spinner.big {
-    width: 84px;
-    height: 84px;
-    border-width: 12px;
-  }
-
-  /* ── Finished ────────────────────────── */
-  .done {
-    position: absolute;
-    left: 112px;
-    top: 260px;
-    max-width: 1200px;
-  }
-  .done-icon {
-    display: grid;
-    place-items: center;
-    width: 180px;
-    height: 180px;
-    border-radius: 50%;
-    background: var(--sun);
-  }
-  .done h1 {
-    margin: 36px 0 0;
-    font-family: var(--font-display);
-    font-weight: 800;
-    font-size: 84px;
-    line-height: 1;
-  }
-  .done p {
-    margin: 22px 0 0;
-    font-size: 30px;
-    line-height: 1.5;
-    color: var(--ink-soft);
-  }
-  .done p.small {
-    font-size: 25px;
-  }
-
-  @keyframes spin {
-    to {
-      transform: rotate(360deg);
-    }
-  }
-  @keyframes pulse {
-    to {
-      opacity: 0.55;
-    }
   }
 </style>

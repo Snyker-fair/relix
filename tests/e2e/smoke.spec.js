@@ -6,6 +6,8 @@ import { expect, test } from '@playwright/test'
 const DAY = 24 * 60 * 60 * 1000
 /** The focus ring's width (app.css) */
 const RING = 11
+/** The most covers a list draws at once: the shelves on screen and one more at each end */
+const MAX_DRAWN = 40
 const SETTINGS = { onboarded: true, theme: 'light', language: 'es', screensaverMinutes: 0 }
 
 /**
@@ -100,15 +102,20 @@ test('a console with 1,000 games only draws the rows on screen', async ({ page }
   const cells = page.locator('.grid-window .cell')
   await expect(cells.first()).toBeVisible()
   await expect(page.locator('.position')).toContainText('1000')
-  expect(await cells.count()).toBeLessThanOrEqual(35)
+  expect(await cells.count()).toBeLessThanOrEqual(MAX_DRAWN)
 
   await press(page, 'ArrowDown', 40)
   await page.waitForTimeout(400)
-  expect(await cells.count()).toBeLessThanOrEqual(35)
+  expect(await cells.count()).toBeLessThanOrEqual(MAX_DRAWN)
   const focused = await box(page.locator('.cell.focused'))
   const grid = await box(page.locator('.grid-window'))
   expect(focused.y).toBeGreaterThanOrEqual(grid.y - 1)
   expect(focused.y).toBeLessThan(1080)
+  // The letters on the side follow the list, and RT goes to the next one
+  const letter = page.locator('.rail .now')
+  const before = await letter.textContent()
+  await press(page, 'c')
+  await expect(letter).not.toHaveText(String(before))
   expect(errors).toEqual([])
 })
 
@@ -145,7 +152,7 @@ test('Options › Consoles: the console being moved keeps its whole ring inside 
   expect(errors).toEqual([])
 })
 
-test('Options › About fits above the button bar', async ({ page }) => {
+test('Options › Your time and About fit above the button bar', async ({ page }) => {
   const now = Date.now()
   const errors = await open(page, {
     userData: {
@@ -155,14 +162,18 @@ test('Options › About fits above the button bar', async ({ page }) => {
   })
   await home(page)
   await press(page, 'm')
-  await press(page, 'e', 5)
-  await expect(page.locator('.tab.active')).toHaveText(/Acerca de/)
-  const columns = page.locator('.about .column')
-  await expect(columns).toHaveCount(2)
   const hints = await box(page.locator('nav.hints'))
-  for (const column of await columns.all()) {
-    const { y, height } = await box(column)
+  for (const { presses, name, section, last } of [
+    { presses: 5, name: /Tu tiempo/, section: '.time', last: '.time .top li span' },
+    { presses: 1, name: /Acerca de/, section: '.about[aria-label]', last: '.about[aria-label] footer' },
+  ]) {
+    await press(page, 'e', presses)
+    await expect(page.locator('.tab.active')).toHaveText(name)
+    const { y, height } = await box(page.locator(last).last())
     expect(y + height).toBeLessThanOrEqual(hints.y)
+    // nothing pushed what's below out of its place: every block comes after the one before
+    const blocks = await Promise.all((await page.locator(`${section} > *`).all()).map(box))
+    for (const [i, block] of blocks.entries()) if (i > 0) expect(block.y).toBeGreaterThanOrEqual(blocks[i - 1].y + blocks[i - 1].height - 1)
   }
   expect(errors).toEqual([])
 })
@@ -170,8 +181,11 @@ test('Options › About fits above the button bar', async ({ page }) => {
 test('as Game, the welcome says how to change it to App, step by step', async ({ page }) => {
   const settings = { theme: 'light', language: 'es', screensaverMinutes: 0 }
   const errors = await open(page, { settings, query: '?apptype=game' })
-  await expect(page.locator('.intro')).toBeVisible()
+  await expect(page.locator('h1')).toHaveText('¡Hola!')
   await press(page, 'Enter')
+  // the first piece is on the shelf, and it's the first of five steps
+  await expect(page.locator('.pieces li.done')).toHaveCount(1)
+  await expect(page.locator('.wall .board')).toHaveText('Paso 1 de 5')
   await expect(page.locator('.steps li')).toHaveCount(5)
   await expect(page.locator('.steps')).toContainText('App')
   expect(errors).toEqual([])
@@ -238,7 +252,7 @@ test('the die gets its focus ring like the consoles', async ({ page }) => {
   const die = page.locator('.tile.dice.focused')
   await expect(die).toBeVisible()
   await page.waitForTimeout(400)
-  expect(await die.evaluate((el) => getComputedStyle(el).boxShadow)).toMatch(/0px 0px 0px 15px/)
+  expect(await die.evaluate((el) => getComputedStyle(el).boxShadow)).toMatch(/0px 0px 0px 13px/)
 })
 
 test('without games, the home screen opens on what to do first', async ({ page }) => {
@@ -319,9 +333,9 @@ test('the search counts every result, draws the ones on screen and opens their s
   await press(page, 'v')
   await expect(page.locator('.keyboard')).toBeVisible()
   for (const letter of ['M', 'U', 'N']) await page.locator('.keyboard button', { hasText: new RegExp(`^${letter}$`) }).click()
-  await expect(page.locator('.results h2')).toHaveText('300 resultados')
+  await expect(page.locator('.top h2')).toHaveText('300 resultados')
   const cells = page.locator('.results .cell')
-  expect(await cells.count()).toBeLessThanOrEqual(35)
+  expect(await cells.count()).toBeLessThanOrEqual(MAX_DRAWN)
   // to the results, some rows down
   await press(page, 'ArrowRight', 9)
   await press(page, 'ArrowDown', 6)

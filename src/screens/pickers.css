@@ -1,0 +1,218 @@
+/*
+ * Choosing among several boxes (a cover, a file name): they stand on shelves, each one
+ * whole, with what it's called under the board. Shared by CoverPicker and
+ * RenamePicker, so it's a plain stylesheet: everything hangs from .choices.
+ */
+.choices {
+  --box-h: 282px;
+  --under: 98px;
+  --pitch: calc(46px + var(--box-h) + var(--under));
+  position: absolute;
+  left: 688px;
+  right: 0;
+  top: 128px;
+  bottom: 108px;
+  overflow-y: auto;
+  scrollbar-width: none;
+  mask-image: linear-gradient(to top, transparent, #000 30px);
+}
+.choices .shelves {
+  display: grid;
+  grid-template-columns: repeat(4, 240px);
+  align-content: start;
+  gap: 0 32px;
+  min-height: 100%;
+  padding: 0 0 0 64px;
+  background: linear-gradient(
+      transparent calc(46px + var(--box-h)),
+      var(--cloud) 0 calc(46px + var(--box-h) + 3px),
+      var(--sky-deep) 0 calc(46px + var(--box-h) + 12px),
+      transparent 0
+    )
+    0 0 / 100% var(--pitch) repeat-y;
+}
+.choices .option {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  height: var(--pitch);
+  text-align: left;
+}
+.choices .stand {
+  display: flex;
+  align-items: flex-end;
+  height: calc(46px + var(--box-h));
+}
+.choices .box {
+  position: relative;
+  overflow: hidden;
+  border-radius: 10px;
+  background: color-mix(in oklab, var(--tint) 25%, var(--cloud));
+}
+.choices .box.focus-ring.focused {
+  overflow: visible;
+  transform: translateY(-12px) scale(1.03);
+}
+.choices .box img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 10px;
+  object-fit: cover;
+}
+.choices .no-image {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  padding: 10px;
+  font-weight: 700;
+  font-size: 22px;
+  text-align: center;
+  color: var(--ink-soft);
+}
+/* the region, like the sticker a box had */
+.choices .region {
+  position: absolute;
+  left: -6px;
+  bottom: 14px;
+  padding: 4px 14px 5px 12px;
+  border-radius: 4px 999px 999px 4px;
+  background: var(--ink);
+  color: var(--cloud);
+  font-weight: 700;
+  font-size: 21px;
+  line-height: 1.2;
+}
+.choices .box:not(.focused) .region {
+  left: 0;
+}
+.choices .name {
+  margin-top: 20px;
+  width: 100%;
+  font-weight: 700;
+  font-size: 22px;
+  line-height: 1.16;
+  color: var(--ink-soft);
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.choices .option.focused .name {
+  color: var(--ink);
+}
+.choices .saving {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  border-radius: 10px;
+  background: color-mix(in oklab, var(--cloud) 82%, transparent);
+  font-weight: 700;
+  font-size: 22px;
+}
+/* looking for them: the places they'll take */
+.choices .box.waiting,
+.choices .box.own {
+  border: 4px dashed var(--sky-deep);
+  border-bottom: 0;
+  border-radius: 12px 12px 0 0;
+  background: none;
+}
+.choices .box.waiting {
+  animation: picker-pulse 900ms ease-in-out infinite alternate;
+}
+.choices .box.own {
+  display: grid;
+  place-items: center;
+  color: var(--ink);
+}
+.choices .box.own.focused {
+  border: 0;
+  border-radius: 10px;
+  background: var(--cloud);
+}
+.picker-nothing {
+  position: absolute;
+  left: 752px;
+  right: 112px;
+  top: 172px;
+}
+.picker-nothing h2 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-weight: 800;
+  font-size: 44px;
+  line-height: 1.1;
+}
+.picker-nothing p {
+  max-width: 860px;
+  margin: 14px 0 0;
+  font-size: 26px;
+  line-height: 1.45;
+  color: var(--ink-soft);
+}
+@keyframes picker-pulse {
+  to {
+    opacity: 0.4;
+  }
+}
+
+/* ── Nothing left to choose, or still looking ── */
+.picker-done {
+  position: absolute;
+  left: 112px;
+  top: 250px;
+  max-width: 1200px;
+}
+.picker-done h1 {
+  margin: 34px 0 0;
+  font-family: var(--font-display);
+  font-weight: 800;
+  font-size: 92px;
+  line-height: 1;
+  letter-spacing: -0.02em;
+}
+.picker-done p {
+  margin: 20px 0 0;
+  max-width: 1100px;
+  font-size: 30px;
+  line-height: 1.45;
+  color: var(--ink-soft);
+}
+.picker-done p.small {
+  font-size: 26px;
+}
+.picker-done-icon {
+  display: grid;
+  place-items: center;
+  width: 170px;
+  height: 170px;
+  border-radius: 30%;
+  background: var(--sun);
+}
+.picker-spinner {
+  flex: none;
+  display: inline-block;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  border: 5px solid var(--pop-soft);
+  border-top-color: var(--pop);
+  animation: picker-spin 700ms linear infinite;
+}
+.picker-spinner.big {
+  width: 84px;
+  height: 84px;
+  border-width: 12px;
+}
+@keyframes picker-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}

@@ -23,9 +23,9 @@ export const CHECK_EVERY_MS = 24 * 60 * 60 * 1000
  * shown, so each release keeps just its own.
  */
 export const NEWS = /** @type {Record<string, string[]>} */ ({
-  '1.5.0': [
-    'Nuevo en la {version}: Relix te propone retomar los juegos que dejaste, y cada consola del inicio muestra tus horas de juego',
-    'Truco: en ≡ › Acerca de están tu mes y tus semanas de juego',
+  '1.6.0': [
+    'Nuevo en la {version}: tus juegos están en una repisa, con sus cajas enteras y en el color de su consola',
+    'Truco: en ≡ › Tu tiempo están tus horas por semana, por mes y por consola',
   ],
 })
 

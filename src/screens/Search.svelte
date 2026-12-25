@@ -6,25 +6,25 @@
 <script>
   /**
    * Search across every console, with the on-screen keyboard.
-   * The keyboard on the left; on the right the results, which change with
-   * each letter. From the keyboard's right edge you move to the results.
+   * The keyboard on the left; on the right the results on their shelves, which
+   * change with each letter. From the keyboard's right edge you move to the results.
    */
   import { untrack } from 'svelte'
+  import { shelfGrid } from '../lib/core/boxes.js'
   import { gridWindow } from '../lib/core/gridWindow.js'
-  import { getPlatform } from '../lib/core/platforms.js'
+  import { gamePlatform } from '../lib/core/platforms.js'
   import { searchGames } from '../lib/core/search.js'
   import ChannelIcon from '../lib/ui/ChannelIcon.svelte'
-  import Clock from '../lib/ui/Clock.svelte'
-  import CoverArt, { TILE_ASPECT } from '../lib/ui/CoverArt.svelte'
+  import { RELIX } from '../lib/ui/channels.js'
+  import CoverArt from '../lib/ui/CoverArt.svelte'
   import { plural } from '../lib/ui/format.js'
   import { t } from '../lib/i18n/i18n.svelte.js'
   import HintBar from '../lib/ui/HintBar.svelte'
-  import { dispatch, pushHandler } from '../lib/ui/input.js'
+  import { pushHandler } from '../lib/ui/input.js'
   import Keyboard from '../lib/ui/Keyboard.svelte'
   import { library } from '../lib/ui/library.svelte.js'
-  import Logo from '../lib/ui/Logo.svelte'
-  import PadButton from '../lib/ui/PadButton.svelte'
   import { sound } from '../lib/ui/sound.js'
+  import TopBar from '../lib/ui/TopBar.svelte'
 
   /**
    * @type {{
@@ -40,11 +40,14 @@
    */
   let { onBack, onLaunch, onMenu, onSheet, onFocusGame, focusGameId } = $props()
 
-  const COLUMNS = 5
-  const COVER_W = 178
-  const ROW_H = Math.round(COVER_W / TILE_ASPECT) + 36 + 44 // cover + name + gap
-  /** Rows that fit on screen (the third one, partly) */
-  const VISIBLE_ROWS = 3
+  // The shelves: air for the focused box and its ring, the box, the board and its name below
+  const grid = shelfGrid(null, 996)
+  const COLUMNS = grid.columns
+  const AIR = 46
+  const UNDER = 12 + 58
+  const ROW_H = AIR + grid.h + UNDER
+  /** The height the shelves are seen through */
+  const VIEW = 844
 
   let query = $state(lastQuery)
   /** 'keys' (keyboard) or 'results' */
@@ -61,7 +64,7 @@
   const searching = $derived(query.trim().length > 0)
   const results = $derived(searching ? searchGames(library.all, query) : library.recent)
   // As in the library, only the rows on screen are drawn: all the results count, however many
-  const drawn = $derived(gridWindow(results.length, scrollRow, { columns: COLUMNS, rows: VISIBLE_ROWS }))
+  const drawn = $derived(gridWindow(results.length, scrollRow, { columns: COLUMNS, rows: Math.ceil(VIEW / ROW_H) }))
 
   // Coming back from a result, the focus is still on it
   untrack(() => {
@@ -131,21 +134,19 @@
   )
 </script>
 
-<header class="top">
-  <button class="back" onclick={() => dispatch('b')}>
-    <PadButton name="b" size={30} />
-    <Logo size={34} />
-  </button>
-  <div class="title-pill">
-    <ChannelIcon id="search" color="currentColor" size={30} />
-    {t('Buscar')}
-  </div>
-  <Clock />
-</header>
+<TopBar>
+  <h2>
+    {#if searching}
+      {results.length === 0 ? t('Nada con «{query}»', { query: query.trim() }) : plural(results.length, 'resultado', 'resultados')}
+    {:else}
+      {results.length > 0 ? t('Jugados hace poco') : t('Escribe para buscar')}
+    {/if}
+  </h2>
+</TopBar>
 
-<section class="panel">
+<section class="wall side" style:--c={RELIX.color} style:--c-ink={RELIX.ink}>
   <p class="field" class:empty={!query}>
-    <span class="lens"><ChannelIcon id="search" color="currentColor" size={30} /></span>
+    <span class="lens"><ChannelIcon id="search" color="currentColor" size={32} /></span>
     {#if !query}<span class="caret" aria-hidden="true"></span>{/if}
     <span class="text">{query || t('Escribe un nombre')}</span>
     {#if query}<span class="caret" aria-hidden="true"></span>{/if}
@@ -155,14 +156,6 @@
 </section>
 
 <section class="results">
-  <h2>
-    {#if searching}
-      {results.length === 0 ? t('Nada con «{query}»', { query: query.trim() }) : plural(results.length, 'resultado', 'resultados')}
-    {:else}
-      {results.length > 0 ? t('Jugados hace poco') : t('Escribe para buscar')}
-    {/if}
-  </h2>
-
   {#if results.length === 0}
     <p class="no-results">
       {searching
@@ -170,23 +163,30 @@
         : t('Con el teclado de la izquierda. Los resultados aparecen mientras escribes.')}
     </p>
   {:else}
-    <div class="grid-window">
-      <div class="grid" style:transform="translateY({-scrollRow * ROW_H}px)" style:padding-top="{drawn.firstRow * ROW_H}px">
+    <div class="grid-window" class:scrolled={scrollRow > 0} style:height="{VIEW}px">
+      <div
+        class="grid"
+        style:grid-template-columns="repeat({COLUMNS}, {grid.w}px)"
+        style:column-gap="{grid.gap}px"
+        style:row-gap="{AIR}px"
+        style:transform="translateY({-scrollRow * ROW_H}px)"
+        style:padding-top="{drawn.firstRow * ROW_H + AIR}px"
+        style:--board-at="{AIR + grid.h}px"
+        style:--pitch="{ROW_H}px"
+      >
         {#each results.slice(drawn.start, drawn.end) as game, k (game.id)}
           {@const i = drawn.start + k}
-          {@const platform = getPlatform(game.system)}
+          {@const platform = gamePlatform(game)}
           <button
             class="cell"
             class:focused={zone === 'results' && i === index}
-            style:--tint={platform?.color}
+            style:--tint={platform.color}
+            style:height="{grid.h + UNDER}px"
             onmouseenter={() => ((zone = 'results'), (index = i))}
             onclick={() => (zone === 'results' && i === index ? onLaunch(game) : ((zone = 'results'), (index = i)))}
           >
             <span class="cover focus-ring" class:focused={zone === 'results' && i === index}>
-              <CoverArt {game} {platform} width={COVER_W} thumb />
-              <span class="badge" style:background={platform?.color} style:color={platform?.ink}>
-                {platform?.shortName}
-              </span>
+              <CoverArt {game} {platform} width={grid.w} height={grid.h} tile thumb />
             </span>
             <span class="name">{game.name}</span>
           </button>
@@ -214,62 +214,40 @@
 />
 
 <style>
-  .top {
-    position: absolute;
-    top: 56px;
-    left: 112px;
-    right: 112px;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-  }
-  .back {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    padding: 8px 22px 8px 10px;
-    border-radius: 999px;
-    background: var(--cloud);
-  }
-  .title-pill {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    padding: 10px 28px 8px 20px;
-    border-radius: 999px;
-    background: var(--ink);
-    color: var(--cloud);
+  h2 {
+    margin: 0;
+    padding-top: 4px;
     font-family: var(--font-display);
-    font-weight: 700;
-    font-size: 28px;
+    font-weight: 800;
+    font-size: 40px;
+    line-height: 1.1;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
 
   /* ── Keyboard ────────────────────────── */
-  .panel {
+  .side {
     position: absolute;
-    left: 112px;
-    top: 170px;
-    width: 600px;
-    height: 790px;
-    padding: 36px;
-    border-radius: 48px;
-    background: var(--cloud);
-    box-shadow: 0 30px 60px -40px rgb(var(--shadow) / 0.5);
+    left: 0;
+    top: 0;
+    bottom: 0;
+    width: 688px;
+    padding: 164px 48px 0 112px;
   }
-  /* the field is white with a border: it doesn't get mixed up with the light blue keys */
   .field {
     display: flex;
     align-items: center;
     gap: 6px;
-    height: 76px;
-    margin: 0 0 38px;
+    height: 80px;
+    margin: 0 0 36px;
     padding: 0 22px 0 18px;
-    border-radius: 24px;
-    border: 4px solid var(--sky-deep);
-    background: var(--cloud);
+    border-radius: 20px;
+    background: #ffffff; /* in both themes, so it isn't mistaken for a key */
+    color: #23304a;
     font-family: var(--font-display);
     font-weight: 700;
-    font-size: 34px;
+    font-size: 36px;
     white-space: nowrap;
     overflow: hidden;
   }
@@ -279,7 +257,7 @@
     padding-top: 4px;
   }
   .field.empty {
-    color: var(--ink-soft);
+    color: #56647e;
     font-size: 28px;
   }
   .lens {
@@ -287,12 +265,12 @@
     place-items: center;
     flex: none;
     margin-right: 8px;
-    color: var(--ink-soft);
+    color: #56647e;
   }
   .caret {
     flex: none;
     width: 4px;
-    height: 40px;
+    height: 42px;
     margin: 0 4px;
     border-radius: 2px;
     background: var(--pop);
@@ -300,78 +278,69 @@
   }
   .scope {
     margin: 30px 0 0;
-    font-size: 22px;
-    color: var(--ink-soft);
+    font-size: 24px;
+    color: var(--wall-soft);
   }
 
-  /* ── Results ─────────────────────────── */
+  /* ── Results, on their shelves ───────── */
   .results {
     position: absolute;
-    left: 776px;
-    right: 112px;
-    top: 160px;
-    bottom: 120px;
-  }
-  h2 {
-    margin: 0;
-    font-family: var(--font-display);
-    font-weight: 800;
-    font-size: 38px;
-    line-height: 1.1;
+    left: 688px;
+    right: 0;
+    top: 128px;
   }
   /* "Nothing with…" under the results title. Careful: don't call it .empty, that's
      the empty field's class and it took away the space above the keyboard */
   .no-results {
-    margin: 14px 0 0;
+    margin: 36px 112px 0 64px;
     max-width: 820px;
-    font-size: 26px;
+    font-size: 27px;
     line-height: 1.45;
     color: var(--ink-soft);
   }
-  /* the focused result's ring doesn't touch the title: 44 px free above */
   .grid-window {
-    position: absolute;
-    top: 48px;
-    left: -20px;
-    right: -20px;
-    bottom: 0;
-    padding: 44px 20px 0;
     overflow: hidden;
+    mask-image: linear-gradient(to top, transparent, #000 24px);
+  }
+  .grid-window.scrolled {
+    mask-image: linear-gradient(to top, transparent, #000 24px, #000 calc(100% - 26px), transparent);
   }
   .grid {
     display: grid;
-    grid-template-columns: repeat(5, 178px);
-    gap: 44px 35px;
+    align-content: start;
+    padding-left: 64px;
+    /* the boards, one under each row and on to the edge of the screen */
+    background: linear-gradient(
+        transparent var(--board-at),
+        var(--cloud) 0 calc(var(--board-at) + 3px),
+        var(--sky-deep) 0 calc(var(--board-at) + 12px),
+        transparent 0
+      )
+      0 0 / 100% var(--pitch) repeat-y;
     transition: transform 320ms var(--spring);
   }
   .cell {
     display: flex;
     flex-direction: column;
-    gap: 10px;
-    width: 178px;
     text-align: left;
   }
   .cover {
-    position: relative;
-    border-radius: 22px;
+    border-radius: 9px;
   }
-  .badge {
-    position: absolute;
-    right: 8px;
-    top: 8px;
-    padding: 2px 12px 4px;
-    border-radius: 999px;
-    font-weight: 800;
-    font-size: 20px;
+  .cover.focus-ring.focused {
+    transform: translateY(-14px) scale(1.04);
   }
   .name {
+    margin-top: 18px;
     font-weight: 700;
     font-size: 22px;
-    line-height: 1.3;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
+    line-height: 1.18;
     color: var(--ink-soft);
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
   }
   .cell.focused .name {
     color: var(--ink);

@@ -7,6 +7,9 @@ import { t } from '../i18n/i18n.svelte.js'
  * @typedef {{ id: string, name: string, shortName: string, color: string, ink: string }} Channel
  */
 
+/** What isn't about a console (Options, the first steps, the loading screen): Relix's own night blue */
+export const RELIX = { color: '#3A4C8C', ink: '#FFFFFF' }
+
 /** A special channel that gathers the favorites from every console */
 export const FAVORITES = {
   id: 'favorites',

@@ -157,6 +157,9 @@
     <!-- magnifier -->
     <circle cx="42" cy="42" r="24" />
     <path d="M60 60l20 20" stroke-width="9" />
+  {:else if id === 'spark'}
+    <!-- the logo's glint: new, not opened yet -->
+    <path d="M48 8Q51 45 88 48Q51 51 48 88Q45 51 8 48Q45 45 48 8Z" fill={color} />
   {:else if id === 'time'}
     <!-- clock: time played -->
     <circle cx="48" cy="48" r="34" />

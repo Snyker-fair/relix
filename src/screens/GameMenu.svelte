@@ -337,13 +337,14 @@
 <div class="backdrop" role="presentation" onclick={() => !naming && onClose()}></div>
 
 <aside class="sheet" aria-label={t('Menú del juego')}>
-  <header class="game">
+  <!-- the game on its board, like in the library -->
+  <header class="wall game" style:--c={platform?.color} style:--c-ink={platform?.ink}>
     {#if platform}
-      <CoverArt {game} {platform} width={112} height={118} showTitle={false} real thumb />
+      <span class="box"><CoverArt {game} {platform} width={124} height={126} showTitle={false} thumb /></span>
     {/if}
     <div class="game-text">
-      <strong class:long={game.name.length > 26}>{game.name}</strong>
-      <span class="chip" style:background={platform?.color} style:color={platform?.ink}>{platform?.shortName}</span>
+      <strong class:long={game.name.length > 26} class:longer={game.name.length > 50}>{game.name}</strong>
+      <span>{platform?.name}</span>
     </div>
   </header>
 
@@ -422,46 +423,62 @@
     right: 0;
     bottom: 0;
     width: 700px;
-    padding: 56px 112px 114px 56px;
+    padding: 0 112px 114px 56px;
     display: flex;
     flex-direction: column;
+    overflow: hidden;
     background: var(--cloud);
-    border-radius: 56px 0 0 56px;
+    border-radius: 36px 0 0 36px;
     box-shadow: -30px 0 70px -40px rgb(var(--shadow) / 0.6);
     z-index: 11;
     animation: slide 260ms var(--spring) both;
   }
   .game {
     display: flex;
-    align-items: center;
+    align-items: flex-end;
     gap: 26px;
-    padding-bottom: 20px;
-    border-bottom: 3px solid var(--sky);
+    flex: none;
+    height: 178px;
+    margin: 0 -112px 0 -56px;
+    padding: 0 112px 0 56px;
+    border-bottom: 18px solid var(--board);
+    box-shadow: inset 0 -4px 0 var(--board-edge);
   }
-  .game :global(.cover) {
-    border-radius: 18px;
+  .box {
+    flex: none;
+    margin-bottom: 4px;
+    border-radius: 6px;
+    box-shadow: 8px 0 14px -8px rgb(0 0 0 / 0.4);
   }
   .game-text {
     display: flex;
     flex-direction: column;
-    align-items: flex-start;
-    gap: 12px;
+    justify-content: center;
+    gap: 4px;
     min-width: 0;
+    height: 126px;
+    margin-bottom: 4px;
+    font-weight: 700;
+    font-size: 24px;
   }
   .game-text strong {
     font-family: var(--font-display);
     font-weight: 800;
-    font-size: 36px;
-    line-height: 1.05;
+    font-size: 38px;
+    line-height: 1.02;
+    text-wrap: balance;
+    display: -webkit-box;
+    -webkit-line-clamp: 3;
+    line-clamp: 3;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    padding-bottom: 3px;
   }
   .game-text strong.long {
     font-size: 30px;
   }
-  .chip {
-    padding: 4px 16px 6px;
-    border-radius: 999px;
-    font-weight: 700;
-    font-size: 22px;
+  .game-text strong.longer {
+    font-size: 25px;
   }
   h3 {
     margin: 24px 0 0;

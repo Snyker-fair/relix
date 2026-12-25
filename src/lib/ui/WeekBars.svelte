@@ -59,7 +59,7 @@
     display: flex;
     align-items: flex-end;
     /* the baseline: a hairline one step off the surface */
-    border-bottom: 1px solid var(--sky-deep);
+    border-bottom: 2px solid var(--bar-line, var(--sky-deep));
   }
   .slot {
     flex: 1;
@@ -74,22 +74,23 @@
     width: 24px;
     /* rounded at the top, square on the baseline */
     border-radius: 4px 4px 0 0;
-    background: var(--ink-soft);
+    background: var(--bar, var(--ink-soft));
   }
   .bar.now {
-    background: var(--pop);
+    background: var(--bar-now, var(--pop));
   }
   .value {
-    font-size: 20px;
+    font-size: 22px;
     font-weight: 700;
-    color: var(--ink-soft);
+    color: var(--bar-text, var(--ink-soft));
     white-space: nowrap;
   }
   .axis {
     display: flex;
     justify-content: space-between;
-    margin-top: 8px;
-    font-size: 20px;
-    color: var(--ink-soft);
+    margin-top: 6px;
+    font-size: 22px;
+    line-height: 1.2;
+    color: var(--bar-text, var(--ink-soft));
   }
 </style>

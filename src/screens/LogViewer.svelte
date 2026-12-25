@@ -194,7 +194,7 @@
     display: flex;
     flex-direction: column;
     padding: 36px 44px 28px;
-    border-radius: 48px;
+    border-radius: 36px;
     background: var(--cloud);
     box-shadow: 0 40px 80px -40px rgb(var(--shadow) / 0.7);
     z-index: 11;
@@ -205,7 +205,7 @@
     align-items: center;
     gap: 24px;
     padding-bottom: 22px;
-    border-bottom: 3px dashed var(--sky);
+    border-bottom: 2px solid var(--sky-deep);
   }
   .badge {
     display: grid;
@@ -264,9 +264,9 @@
     padding: 12px 18px;
     border-radius: 20px;
   }
+  /* the one being read: there's nothing to do with it, so without the focus ring */
   .entries li.focused {
     background: var(--sky);
-    box-shadow: inset 0 0 0 3px var(--pop);
   }
   .when {
     padding-top: 3px;
@@ -279,9 +279,8 @@
     justify-self: start;
     padding: 3px 14px 5px;
     border-radius: 999px;
-    font-weight: 800;
+    font-weight: 700;
     font-size: 20px;
-    letter-spacing: 0.02em;
     white-space: nowrap;
     background: var(--sky);
     color: var(--ink-soft);
@@ -290,8 +289,8 @@
     background: var(--cloud);
   }
   .kind.bad {
-    background: var(--pop);
-    color: var(--on-color);
+    background: var(--bad);
+    color: #ffffff;
   }
   .kind.warn {
     background: var(--sun);

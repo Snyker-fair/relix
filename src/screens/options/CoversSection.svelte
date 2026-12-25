@@ -29,7 +29,8 @@
     const withGames = shelf.consoles.filter((p) => library.gamesFor(p.id).length > 0)
     return withGames.length > 0 ? withGames : shelf.consoles
   })
-  const ROWS = $derived([...coverPlatforms.map((p) => p.id), 'all', 'choose'])
+  // What's for every console goes first
+  const ROWS = $derived(['all', 'choose', ...coverPlatforms.map((p) => p.id)])
   /** true while "Search all" runs */
   const searchingAll = $derived(covers.all !== null)
   const coverBusy = $derived(covers.busy !== null || searchingAll)
@@ -91,7 +92,7 @@
   <button
     class="row focus-ring"
     class:focused
-    class:all={id === 'all'}
+    class:main={id === 'all'}
     style:--tint={platform?.color ?? (id === 'choose' ? 'var(--glint)' : 'var(--pop)')}
     onmouseenter={() => onMove(i)}
     onclick={() => (i === index ? activate() : onMove(i))}
@@ -162,7 +163,7 @@
         {#if focused && covers.pending.length > 0}
           <PadButton name="a" size={30} /> {t('Elegir')}
         {:else if covers.pending.length > 0}
-          <span class="value on">{covers.pending.length}</span>
+          <span class="value todo">{covers.pending.length}</span>
         {/if}
       </span>
     {/if}

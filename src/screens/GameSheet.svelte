@@ -1,8 +1,9 @@
 <script>
   /**
    * A game's full sheet (Y › Game sheet, or clicking the right stick in the
-   * library): the whole description, every piece of data ES-DE or Wikipedia
-   * left, the time you've played it and its last weeks.
+   * library): on the wall, its box as big as it fits and, under the board, the time
+   * you've played it and its last weeks; on the right, its screenshot, the whole
+   * description and every piece of data ES-DE or Wikipedia left.
    * Only images: Relix doesn't play videos (it has about 1 GB as an App).
    *
    *   ↑ ↓  scroll the description     A  play       X  favorite
@@ -10,23 +11,23 @@
    *
    * Opened by "Surprise me", it says so at the top and the left stick picks another.
    */
-  import { discCount } from '../lib/core/discs.js'
   import { untrack } from 'svelte'
+  import { fitBox } from '../lib/core/boxes.js'
+  import { discCount } from '../lib/core/discs.js'
   import { getPlatform } from '../lib/core/platforms.js'
   import { weeklyTotals } from '../lib/core/playDays.js'
   import { brokenMedia, usableMedia } from '../lib/ui/activity.svelte.js'
   import ChannelIcon from '../lib/ui/ChannelIcon.svelte'
-  import Clock from '../lib/ui/Clock.svelte'
   import CoverArt from '../lib/ui/CoverArt.svelte'
   import { emulators } from '../lib/ui/emulators.svelte.js'
   import { formatPlaytime, plural, timeAgo } from '../lib/ui/format.js'
   import { gameInfo } from '../lib/ui/gameInfo.svelte.js'
   import HintBar from '../lib/ui/HintBar.svelte'
-  import { dispatch, pushHandler } from '../lib/ui/input.js'
+  import { pushHandler } from '../lib/ui/input.js'
   import { library } from '../lib/ui/library.svelte.js'
-  import Logo from '../lib/ui/Logo.svelte'
   import PadButton from '../lib/ui/PadButton.svelte'
   import { sound } from '../lib/ui/sound.js'
+  import TopBar from '../lib/ui/TopBar.svelte'
   import WeekBars from '../lib/ui/WeekBars.svelte'
   import { i18n, t } from '../lib/i18n/i18n.svelte.js'
 
@@ -57,26 +58,19 @@
   const thisWeek = $derived(weeks.at(-1)?.seconds ?? 0)
   const hasWeeks = $derived(weeks.some((w) => w.seconds > 0))
 
-  // The box takes the room left above the time played: taller without weeks, and as
-  // wide as the card for landscape boxes (SNES, N64). It's the same image the sheet
-  // already loads, so a bigger box costs no memory
-  let areaW = $state(0)
-  let areaH = $state(0)
-  const coverBox = $derived({
-    w: areaW > 0 ? Math.min(areaW - 24, 460) : 280,
-    h: areaH > 0 ? Math.max(240, areaH - 18) : 392,
-  })
+  // The board goes where the time played leaves it: lower without weeks to show, so the
+  // box is bigger. It's the same image the sheet already loads: no more memory
+  const board = $derived(hasWeeks ? 748 : played ? 836 : 878)
+  const box = $derived(platform ? fitBox(platform.coverAspect, 528, Math.min(board - 152, 660)) : { w: 0, h: 0 })
 
   /** ES-DE's rating (0 to 1) out of 5: "4,5" in Spanish, "4.5" in English */
   const stars = $derived(new Intl.NumberFormat(i18n.dateLocale, { maximumFractionDigits: 1 }))
 
-  /** Every piece of data the game has, in order; the empty ones don't show */
+  /** The data the game has, in order; the empty ones don't show. Its year and developer are on the board's label */
   const facts = $derived.by(() => {
     if (!game) return []
     return [
-      { label: t('Año'), value: game.year ? String(game.year) : '' },
       { label: t('Género'), value: game.genre },
-      { label: t('Desarrolladora'), value: game.developer },
       { label: t('Distribuidora'), value: game.publisher },
       {
         label: t('Calificación'),
@@ -84,12 +78,14 @@
       },
       { label: t('Discos'), value: discCount(game) > 0 ? String(discCount(game)) : '' },
       { label: t('Se abre con'), value: emulator?.name ?? '' },
-      { label: t('Archivo'), value: game.path.split('/').pop() ?? '' },
+      { label: t('Archivo'), value: game.path.split('/').pop() ?? '', whole: true },
     ].filter((f) => f.value)
   })
 
-  // The screen's background: the game's image, blurred like in the library
-  const ambient = $derived(usableMedia(game?.background) ?? usableMedia(game?.thumb) ?? '')
+  /** On the board's edge, like in a museum: when it's from and who made it */
+  const label = $derived(game ? [game.year, game.developer].filter(Boolean).join(', ') || (platform?.name ?? '') : '')
+
+  const shot = $derived(usableMedia(game?.background))
   const logo = $derived(usableMedia(game?.logo))
 
   // The description scrolls with ↑ ↓ when it doesn't fit
@@ -135,71 +131,70 @@
 </script>
 
 {#if game && platform}
-  <div class="ambient" aria-hidden="true">
-    {#if ambient}<img src={ambient} alt="" />{/if}
-  </div>
-
-  <header class="top">
-    <button class="back" onclick={() => dispatch('b')}>
-      <PadButton name="b" size={30} />
-      <Logo size={34} />
-    </button>
-    <span class="pills">
-      {#if onAnother}
-        <span class="surprise"><ChannelIcon id="dice" color="currentColor" size={30} />{t('Sorpréndeme')}</span>
-      {/if}
-      <span class="console" style:background={platform.color} style:color={platform.ink}>
-        <ChannelIcon id={platform.id} color="currentColor" size={30} />
-        {platform.shortName}
-      </span>
+  <TopBar>
+    {#if onAnother}
+      <span class="pill surprise"><ChannelIcon id="dice" color="currentColor" size={30} />{t('Sorpréndeme')}</span>
+    {/if}
+    <span class="pill" style:background={platform.color} style:color={platform.ink}>
+      <ChannelIcon id={platform.id} color="currentColor" size={30} />
+      {platform.name}
     </span>
-    <Clock />
-  </header>
+  </TopBar>
 
-  <aside class="side" style:--tint={platform.color}>
-    <div class="cover-area" bind:clientWidth={areaW} bind:clientHeight={areaH}>
+  <aside class="wall side" style:--c={platform.color} style:--c-ink={platform.ink} style:--tint={platform.color}>
+    <div class="cover-area" style:height="{board}px">
       <div class="cover">
-        <CoverArt {game} {platform} width={coverBox.w} height={coverBox.h} showTitle={false} real />
+        <CoverArt {game} {platform} width={box.w} height={box.h} />
         {#if favorite}<span class="heart" aria-label={t('Favorito')}>♥</span>{/if}
       </div>
     </div>
+    <div class="board" style:top="{board}px"><span>{label}</span></div>
 
-    <section class="time" aria-label={t('Tiempo jugado')}>
-      <h2>{t('Tiempo jugado')}</h2>
+    <section class="time" style:top="{board + 38}px" aria-label={t('Tiempo jugado')}>
       {#if played}
         <p class="total">
           <strong>{formatPlaytime(played.seconds)}</strong>
-          <span>{plural(played.plays, 'partida', 'partidas')}{lastPlayed ? ` · ${timeAgo(lastPlayed)}` : ''}</span>
+          <span>
+            {t('en {sessions}', { sessions: plural(played.plays, 'partida', 'partidas') })}{#if lastPlayed}, {t('la última {when}', {
+                when: timeAgo(lastPlayed),
+              })}{/if}
+          </span>
         </p>
       {:else}
         <p class="total"><span>{t('Todavía no lo juegas.')}</span></p>
       {/if}
       {#if hasWeeks}
-        <WeekBars {weeks} label={t('Tiempo jugado por semana')} />
-        <p class="note">
-          {thisWeek > 0 ? t('Esta semana: {time}', { time: formatPlaytime(thisWeek) }) : t('Esta semana no lo has jugado.')}
-        </p>
+        <WeekBars
+          {weeks}
+          height={96}
+          label={t('Tiempo jugado por semana')}
+          nowLabel={thisWeek > 0 ? t('esta semana') : t('esta semana, nada')}
+        />
       {:else if played}
         <p class="note">{t('Las semanas se cuentan desde la 1.3.0: aparecen cuando vuelvas a jugarlo.')}</p>
       {/if}
     </section>
   </aside>
 
-  <main class="main" style:--tint={platform.color}>
-    {#if logo}
-      <img class="logo" src={logo} alt={game.name} onerror={() => brokenMedia.add(logo)} />
-    {/if}
-    <h1 class:long={game.name.length > 30} class:hidden={Boolean(logo)}>{game.name}</h1>
+  <main class="main" class:pictured={Boolean(shot)}>
+    <div class="head">
+      {#if logo}
+        <img class="logo" src={logo} alt={game.name} onerror={() => brokenMedia.add(logo)} />
+      {/if}
+      <h1 class:long={game.name.length > 24} class:longer={game.name.length > 44} class:hidden={Boolean(logo)}>{game.name}</h1>
 
-    {#if facts.length > 0}
       <dl class="facts">
         {#each facts as fact (fact.label)}
-          <div>
+          <div class:whole={fact.whole}>
             <dt>{fact.label}</dt>
             <dd>{fact.value}</dd>
           </div>
         {/each}
       </dl>
+    </div>
+
+    {#if shot}
+      <div class="picture"><img src={shot} alt="" decoding="async" onerror={() => brokenMedia.add(shot)} /></div>
     {/if}
 
     <div class="desc-box" class:more={scroll < maxScroll} class:scrolled={scroll > 0}>
@@ -229,180 +224,148 @@
 {/if}
 
 <style>
-  .top {
-    position: absolute;
-    top: 56px;
-    left: 112px;
-    right: 112px;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 32px;
-  }
-  .back {
+  .pill {
     display: flex;
     align-items: center;
     gap: 12px;
-    padding: 8px 22px 8px 10px;
-    border-radius: 999px;
-    background: var(--cloud);
-  }
-  .pills {
-    display: flex;
-    gap: 12px;
-  }
-  .console,
-  .surprise {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    padding: 10px 26px 8px 18px;
+    height: 60px;
+    margin-right: 14px;
+    padding: 3px 28px 0 20px;
     border-radius: 999px;
     font-family: var(--font-display);
     font-weight: 700;
-    font-size: 26px;
+    font-size: 27px;
+    white-space: nowrap;
+  }
+  .pill :global(svg) {
+    margin-top: -3px;
   }
   .surprise {
     background: var(--pop);
     color: var(--on-color);
   }
 
-  /* ── Blurred background (as in the library: small and enlarged, so the blur is cheap) ── */
-  .ambient {
-    position: absolute;
-    inset: 0;
-    overflow: hidden;
-    pointer-events: none;
-  }
-  .ambient img {
-    position: absolute;
-    left: -24px;
-    top: -24px;
-    width: 492px;
-    height: 282px;
-    object-fit: cover;
-    transform: scale(4);
-    transform-origin: 0 0;
-    filter: blur(9px) saturate(1.25);
-    opacity: 0.4;
-  }
-  .ambient::after {
-    content: '';
-    position: absolute;
-    inset: 0;
-    background: linear-gradient(
-      180deg,
-      color-mix(in oklab, var(--sky) 30%, transparent) 0%,
-      color-mix(in oklab, var(--sky) 45%, transparent) 55%,
-      color-mix(in oklab, var(--sky) 85%, transparent) 100%
-    );
-  }
-
-  /* ── Left: the box and the time played ── */
+  /* ── The wall: the box and the time played ── */
   .side {
     position: absolute;
-    left: 112px;
-    top: 170px;
-    width: 600px;
-    height: 790px;
-    padding: 30px 44px 36px;
-    display: flex;
-    flex-direction: column;
-    border-radius: 48px;
-    background: var(--cloud);
-    box-shadow: 0 30px 60px -40px rgb(var(--shadow) / 0.5);
+    left: 0;
+    top: 0;
+    bottom: 0;
+    width: 688px;
   }
-  /* everything above the time played: the box is centered in it */
   .cover-area {
-    flex: 1;
-    min-height: 0;
-    display: grid;
-    place-items: center;
-    padding-bottom: 18px;
+    position: absolute;
+    left: 112px;
+    top: 0;
+    width: 528px;
+    display: flex;
+    justify-content: center;
+    align-items: flex-end;
   }
   .cover {
     position: relative;
-    animation: bob 300ms var(--spring) both;
-  }
-  .cover :global(.cover) {
-    border-radius: 28px;
-    box-shadow: 0 22px 34px -18px color-mix(in oklab, var(--tint) 80%, black);
+    border-radius: 14px;
+    box-shadow: 16px 0 26px -12px rgb(0 0 0 / 0.4);
+    animation: drop 320ms var(--spring) both;
   }
   .heart {
     position: absolute;
-    right: -18px;
-    top: -18px;
+    right: -20px;
+    top: -20px;
     display: grid;
     place-items: center;
-    width: 56px;
-    height: 56px;
+    width: 60px;
+    height: 60px;
+    padding-top: 3px;
     border-radius: 50%;
     background: var(--pop);
-    color: white;
-    font-size: 30px;
-    box-shadow: 0 0 0 6px var(--cloud);
+    color: #ffffff;
+    font-size: 32px;
+    line-height: 1;
+    box-shadow: 0 0 0 6px #ffffff;
+  }
+  .board {
+    position: absolute;
+    left: 0;
+    right: 0;
+    height: 38px;
+    display: flex;
+    align-items: center;
+    padding: 2px 40px 0 112px;
+    background: var(--board);
+    border-top: 4px solid var(--board-edge);
+    color: #ffffff;
+    font-weight: 700;
+    font-size: 22px;
+    line-height: 1.3;
+  }
+  .board span {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
   .time {
-    margin-top: auto;
-  }
-  .time h2 {
-    margin: 0;
-    font-size: 22px;
-    font-weight: 700;
-    color: var(--ink-soft);
+    --bar: color-mix(in oklab, var(--wall-ink) 48%, var(--wall));
+    --bar-now: var(--wall-ink);
+    --bar-text: var(--wall-soft);
+    --bar-line: color-mix(in oklab, var(--wall-ink) 40%, transparent);
+    position: absolute;
+    left: 112px;
+    width: 528px;
+    padding-top: 14px;
   }
   .total {
     display: flex;
     align-items: baseline;
     flex-wrap: wrap;
-    gap: 4px 14px;
-    margin: 4px 0 18px;
-    font-size: 22px;
-    color: var(--ink-soft);
+    gap: 0 14px;
+    margin: 0;
+    font-weight: 700;
+    font-size: 25px;
+    line-height: 1.35;
   }
   .total strong {
     font-family: var(--font-display);
     font-weight: 800;
-    font-size: 48px;
-    color: var(--ink);
+    font-size: 46px;
+    line-height: 1.1;
   }
-  .note {
-    margin: 12px 0 0;
-    font-size: 22px;
-    color: var(--ink-soft);
+  .time .note {
+    margin: 4px 0 0;
+    font-size: 23px;
+    line-height: 1.35;
+    color: var(--wall-soft);
   }
 
-  /* ── Right: the name, the data and the description ── */
+  /* ── What's known about it ─────────────── */
   .main {
     position: absolute;
-    left: 776px;
+    left: 752px;
     right: 112px;
-    top: 170px;
-    bottom: 120px;
-    display: flex;
-    flex-direction: column;
+    top: 164px;
+    bottom: 116px;
+    display: grid;
+    grid-template: auto minmax(0, 1fr) / minmax(0, 1fr);
+    gap: 30px 48px;
   }
-  .logo {
-    align-self: flex-start;
-    max-width: 640px;
-    max-height: 150px;
-    object-fit: contain;
-    object-position: left center;
-    filter: drop-shadow(0 6px 14px rgb(0 0 0 / 0.25));
+  .main.pictured {
+    grid-template-columns: minmax(0, 1fr) 436px;
   }
   h1 {
     margin: 0;
     font-family: var(--font-display);
     font-weight: 800;
-    font-size: 68px;
-    line-height: 1;
-    letter-spacing: -0.02em;
+    font-size: 80px;
+    line-height: 0.98;
+    letter-spacing: -0.025em;
     text-wrap: balance;
   }
   h1.long {
-    font-size: 54px;
+    font-size: 58px;
   }
-  /* with the game's logo, the name is still there for screen readers */
+  h1.longer {
+    font-size: 44px;
+  }
   h1.hidden {
     position: absolute;
     width: 1px;
@@ -410,92 +373,97 @@
     overflow: hidden;
     clip-path: inset(50%);
   }
+  .logo {
+    display: block;
+    max-width: 520px;
+    max-height: 150px;
+    object-fit: contain;
+    object-position: left bottom;
+  }
   .facts {
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 14px;
-    margin: 30px 0 0;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px 32px;
+    margin: 24px 0 0;
   }
-  /* The last one (the file, the longest) takes what's left of its row: no gap */
-  .facts div:last-child:nth-child(3n + 1) {
+  .main:not(.pictured) .facts {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .facts .whole {
     grid-column: 1 / -1;
   }
-  .facts div:last-child:nth-child(3n + 2) {
-    grid-column: span 2;
-  }
-  .facts div {
-    min-width: 0;
-    padding: 12px 18px 14px;
-    border-radius: 20px;
-    background: rgb(var(--glass) / 0.75);
-  }
-  .facts dt {
-    font-size: 20px;
+  dt {
+    font-size: 22px;
+    line-height: 1.2;
     color: var(--ink-soft);
   }
-  .facts dd {
-    margin: 2px 0 0;
+  dd {
+    margin: 1px 0 0;
     font-weight: 700;
-    font-size: 23px;
+    font-size: 26px;
+    line-height: 1.25;
+    text-wrap: balance;
+  }
+  .whole dd {
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
   }
+  /* the screenshot, hung on the wall in its frame */
+  .picture {
+    align-self: start;
+    width: 436px;
+    padding: 12px;
+    border-radius: 14px;
+    background: var(--cloud);
+    box-shadow: 0 18px 30px -22px rgb(var(--shadow) / 0.6);
+  }
+  .picture img {
+    display: block;
+    width: 100%;
+    aspect-ratio: 4 / 3;
+    border-radius: 6px;
+    object-fit: cover;
+  }
   .desc-box {
     position: relative;
-    flex: 1;
+    grid-column: 1 / -1;
     min-height: 0;
-    margin-top: 22px;
-    padding: 28px 34px;
-    border-radius: 32px;
-    background: var(--cloud);
-    box-shadow: 0 30px 60px -44px rgb(var(--shadow) / 0.5);
-    display: flex;
-  }
-  /* there's more below (or above): it fades at that edge */
-  .desc-box::before,
-  .desc-box::after {
-    content: '';
-    position: absolute;
-    left: 34px;
-    right: 34px;
-    height: 56px;
-    pointer-events: none;
-    opacity: 0;
-    transition: opacity 200ms ease;
-  }
-  .desc-box::before {
-    top: 28px;
-    background: linear-gradient(var(--cloud), transparent);
-  }
-  .desc-box::after {
-    bottom: 28px;
-    background: linear-gradient(transparent, var(--cloud));
-  }
-  .desc-box.scrolled::before,
-  .desc-box.more::after {
-    opacity: 1;
   }
   .desc {
-    flex: 1;
+    height: 100%;
     margin: 0;
     overflow: hidden;
-    font-size: 26px;
+    font-size: 27px;
     line-height: 1.5;
     white-space: pre-line;
     scroll-behavior: smooth;
   }
+  .desc-box.more .desc {
+    mask-image: linear-gradient(to top, transparent, #000 90px);
+  }
+  .desc-box.scrolled .desc {
+    mask-image: linear-gradient(to bottom, transparent, #000 60px);
+  }
+  .desc-box.more.scrolled .desc {
+    mask-image: linear-gradient(to bottom, transparent, #000 60px, #000 calc(100% - 90px), transparent);
+  }
   .desc.empty {
     color: var(--ink-soft);
+  }
+  .desc.empty :global(.pad) {
+    vertical-align: -5px;
   }
   @media (prefers-reduced-motion: reduce) {
     .desc {
       scroll-behavior: auto;
     }
   }
-  @keyframes bob {
+  /* it's put on the board: it comes down and settles */
+  @keyframes drop {
     from {
-      transform: scale(0.92);
+      opacity: 0;
+      transform: translateY(-30px);
     }
   }
 </style>

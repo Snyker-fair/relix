@@ -1,14 +1,23 @@
 <script>
+  /**
+   * The home screen: a shelf. On its wall, in the color of what has the focus, a
+   * console with some of its games standing on the board (or the game of Continue
+   * playing: its screenshot, its box and how much you've played it). Below, the
+   * consoles, with a bracket that holds the board over the focused one, and
+   * Continue playing on a board of its own.
+   */
   import { untrack } from 'svelte'
+  import { fitBox, standBoxes } from '../lib/core/boxes.js'
   import { mode } from '../lib/core/bridge.js'
   import { gamePlatform, getPlatform } from '../lib/core/platforms.js'
   import { comebackGames, comebackOfTheDay } from '../lib/core/comeback.js'
   import ChannelIcon from '../lib/ui/ChannelIcon.svelte'
-  import Clock from '../lib/ui/Clock.svelte'
+  import { RELIX } from '../lib/ui/channels.js'
   import CoverArt from '../lib/ui/CoverArt.svelte'
-  import { formatPlaytime, plural } from '../lib/ui/format.js'
+  import { formatPlaytime, plural, timeAgo } from '../lib/ui/format.js'
   import { t } from '../lib/i18n/i18n.svelte.js'
   import HintBar from '../lib/ui/HintBar.svelte'
+  import { usableMedia } from '../lib/ui/activity.svelte.js'
   import { pushHandler } from '../lib/ui/input.js'
   import { collections } from '../lib/ui/collections.svelte.js'
   import { emulators } from '../lib/ui/emulators.svelte.js'
@@ -17,6 +26,7 @@
   import { shelf } from '../lib/ui/shelf.svelte.js'
   import { sound } from '../lib/ui/sound.js'
   import { systemStatus } from '../lib/ui/systemStatus.svelte.js'
+  import TopBar from '../lib/ui/TopBar.svelte'
 
   /**
    * @type {{
@@ -39,9 +49,9 @@
   let { focusedId, focusGameId, boot, onOpen, onLaunch, onFocusChange, onFocusGame, onOptions, onSearch, onMenu, onSurprise } =
     $props()
 
-  // The two round tools, with the tint they give the screen
-  const OPTIONS = $derived({ id: 'options', name: t('Opciones'), shortName: t('Opciones'), color: 'var(--ink-soft)' })
-  const SURPRISE = $derived({ id: 'surprise', name: t('Sorpréndeme'), shortName: t('Sorpréndeme'), color: 'var(--pop)' })
+  // The two round tools, with the color they give the wall
+  const OPTIONS = $derived({ id: 'options', name: t('Opciones'), shortName: t('Opciones'), ...RELIX })
+  const SURPRISE = $derived({ id: 'surprise', name: t('Sorpréndeme'), shortName: t('Sorpréndeme'), color: '#FF4F87', ink: '#4A0A20' })
 
   /** @type {'channels'|'recent'} */
   let zone = $state('channels')
@@ -50,29 +60,27 @@
   const emptyLibrary = $derived(library.all.length === 0)
   // The visible channels and, at the end, the die ("Surprise me") and the Options icon.
   // Without games there's nothing to pick at random, so there's no die
-  const ids = $derived([...shelf.channels.map((c) => c.id), ...(emptyLibrary ? [] : ['surprise']), 'options'])
+  const tools = $derived(emptyLibrary ? [OPTIONS] : [SURPRISE, OPTIONS])
+  const tiles = $derived([...shelf.channels, ...tools])
   const index = $derived.by(() => {
-    const found = focusedId ? ids.indexOf(focusedId) : -1
+    const found = focusedId ? tiles.findIndex((c) => c.id === focusedId) : -1
     if (found >= 0) return found
     // Without games, Options says the first steps
-    if (emptyLibrary) return ids.length - 1
+    if (emptyLibrary) return tiles.length - 1
     // By default, the first console (not Favorites or Collections)
     const firstConsole = shelf.channels.findIndex((c) => c.id !== 'favorites' && c.id !== 'collections')
     return firstConsole >= 0 ? firstConsole : 0
   })
-  const onOptionsTile = $derived(ids[index] === 'options')
-  const onSurpriseTile = $derived(ids[index] === 'surprise')
-  /** One of the two round tools at the end (not a channel with games) */
-  const onTool = $derived(onOptionsTile || onSurpriseTile)
-  const channel = $derived(onOptionsTile ? OPTIONS : onSurpriseTile ? SURPRISE : shelf.channels[index])
-  const games = $derived(onTool ? [] : shelf.gamesFor(channel.id))
-  const optionsFocused = $derived(zone === 'channels' && onOptionsTile)
-  const surpriseFocused = $derived(zone === 'channels' && onSurpriseTile)
-  /** The games you've never opened, for the die's chips */
+  const channel = $derived(tiles[index])
+  const onOptionsTile = $derived(channel.id === 'options')
+  const onSurpriseTile = $derived(channel.id === 'surprise')
+  const games = $derived(onOptionsTile || onSurpriseTile ? [] : shelf.gamesFor(channel.id))
+  /** The games you've never opened, for the die */
   const unplayed = $derived(library.all.filter((g) => !library.playtime[g.id] && !library.lastPlayed[g.id]).length)
-  // Three games: that way "Continue playing" never reaches the hint bar. The last place
-  // goes to one you gave hours to and haven't touched in a month (core/comeback.js),
-  // a different one each day
+
+  // Continue playing: the last ones and, in the last place, one you gave hours to and
+  // haven't touched in a month (core/comeback.js), a different one each day
+  const RECENT_PLACES = 4
   const comeback = $derived(
     comebackOfTheDay(
       comebackGames(
@@ -84,8 +92,8 @@
   )
   const recent = $derived(
     comeback
-      ? [...library.recent.filter((g) => g.id !== comeback.id).slice(0, 2), comeback]
-      : library.recent.slice(0, 3),
+      ? [...library.recent.filter((g) => g.id !== comeback.id).slice(0, RECENT_PLACES - 1), comeback]
+      : library.recent.slice(0, RECENT_PLACES),
   )
   // Coming back from one of them, the focus is still there
   untrack(() => {
@@ -102,87 +110,136 @@
     })
   })
 
-  // The row of channels. If they all fit (up to about seven), the icons shrink
-  // a little to spread across the width. With more, they stay at 168 px and the row
-  // slides to show the focused one, like the Wii U or Switch menu.
-  // The focused channel grows 10 % and adds a 15 px ring: with 48 px
-  // gaps there are at least 20 px free up to the neighbor. The die and Options measure 0.85.
-  const SHELF_WIDTH = 1600 // the usable width inside the tray
-  const SHELF_GAP = 48
-  const SHELF_PAD = 48 // the tray's margin on each side
-  const VIEW_WIDTH = 1696 // the tray: from 112 to 1808 px
-  const fitTile = $derived(
-    Math.floor((SHELF_WIDTH - (shelf.channels.length + 1) * SHELF_GAP) / (shelf.channels.length + 1.7)),
-  )
-  const sliding = $derived(fitTile < 150)
-  const tileSize = $derived(sliding ? 168 : Math.min(172, fitTile))
-  const trackWidth = $derived(SHELF_PAD * 2 + shelf.channels.length * (tileSize + SHELF_GAP) + tileSize * 0.85 * 2 + SHELF_GAP)
-  // The row shifts to leave the focused channel in the center (without going past the ends)
-  const shelfOffset = $derived.by(() => {
-    if (!sliding) return 0
-    const channels = shelf.channels.length
-    const width = index < channels ? tileSize : tileSize * 0.85
-    // past the channels, the tools are smaller
-    const before = Math.min(index, channels) * (tileSize + SHELF_GAP) + Math.max(0, index - channels) * (tileSize * 0.85 + SHELF_GAP)
-    const center = SHELF_PAD + before + width / 2
-    return Math.round(Math.max(0, Math.min(center - VIEW_WIDTH / 2, trackWidth - VIEW_WIDTH)))
-  })
+  // ── What's on the wall: the focused console or, in Continue playing, that game ──
+  const game = $derived.by(() => (zone === 'recent' ? recent[recentIndex] : undefined))
 
-  // Three covers fanned out for the focused channel: favorites first
-  const fan = $derived(
-    [...games].sort((a, b) => Number(library.isFavorite(b)) - Number(library.isFavorite(a))).slice(0, 3),
-  )
+  /** @typedef {{ icon: string, text: string, alert?: boolean }} Fact */
 
-  const meta = $derived.by(() => {
+  /** @type {Fact[]} */
+  const facts = $derived.by(() => {
+    if (game) {
+      const played = library.playtime[game.id]
+      const last = library.lastPlayed[game.id]
+      return [
+        ...(game.id === comeback?.id ? [{ icon: 'refresh', text: t('¿Lo retomas?') }] : []),
+        ...(played ? [{ icon: 'time', text: t('{time} de juego', { time: formatPlaytime(played.seconds) }) }] : []),
+        ...(played && last
+          ? [{ icon: 'play', text: t('{sessions}, la última {when}', { sessions: plural(played.plays, 'partida', 'partidas'), when: timeAgo(last) }) }]
+          : []),
+      ]
+    }
     if (onSurpriseTile) {
       return [
-        t('Un juego al azar entre tus {games}', { games: plural(library.all.length, 'juego', 'juegos') }),
-        ...(unplayed > 0 ? [t('{n} sin abrir todavía', { n: unplayed })] : []),
+        { icon: 'collections', text: t('Un juego al azar entre tus {games}', { games: plural(library.all.length, 'juego', 'juegos') }) },
+        ...(unplayed > 0 ? [{ icon: 'spark', text: t('{n} sin abrir todavía', { n: unplayed }) }] : []),
       ]
     }
     if (onOptionsTile) {
       const consoles = shelf.channels.filter((c) => c.id !== 'favorites' && c.id !== 'collections').length
       const { errors } = systemStatus.summary
       return [
-        plural(library.all.length, 'juego', 'juegos'),
-        plural(consoles, 'consola', 'consolas'),
+        { icon: 'collections', text: plural(library.all.length, 'juego', 'juegos') },
+        { icon: 'gamepad', text: plural(consoles, 'consola', 'consolas') },
         errors > 0
-          ? t('{things} por arreglar en Revisión', { things: plural(errors, 'cosa', 'cosas') })
-          : t('Escaneo, emuladores y revisión'),
+          ? { icon: 'check', text: t('{things} por arreglar en Revisión', { things: plural(errors, 'cosa', 'cosas') }), alert: true }
+          : { icon: 'refresh', text: t('Escaneo, emuladores y revisión') },
       ]
-    }
-    if (channel.id === 'favorites') {
-      const systems = new Set(games.map((g) => g.system)).size
-      return [plural(games.length, 'juego', 'juegos'), plural(systems, 'consola', 'consolas')]
     }
     if (channel.id === 'collections') {
       const count = collections.visible.length
       return [
-        plural(count, 'colección', 'colecciones'),
-        plural(games.length, 'juego', 'juegos'),
-        ...collections.visible.slice(0, 2).map((c) => c.name),
+        { icon: 'collections', text: plural(count, 'colección', 'colecciones') },
+        { icon: 'gamepad', text: plural(games.length, 'juego', 'juegos') },
+      ]
+    }
+    if (channel.id === 'favorites') {
+      const systems = new Set(games.map((g) => g.system)).size
+      return [
+        { icon: 'favorites', text: plural(games.length, 'juego', 'juegos') },
+        { icon: 'gamepad', text: plural(systems, 'consola', 'consolas') },
       ]
     }
     const platform = getPlatform(channel.id)
     if (!platform) return []
     const fresh = games.filter((g) => library.isNew(g)).length
-    // Your hours with that console, once there are some; until then, its year
     const played = games.reduce((n, g) => n + (library.playtime[g.id]?.seconds ?? 0), 0)
     return [
-      platform.maker,
-      played >= 60 ? t('{time} de juego', { time: formatPlaytime(played) }) : String(platform.year),
-      fresh > 0
-        ? `${plural(games.length, 'juego', 'juegos')} · ${plural(fresh, 'nuevo', 'nuevos')}`
-        : plural(games.length, 'juego', 'juegos'),
-      emulators.forPlatform(platform)?.name ?? t('Sin emulador todavía'),
+      { icon: 'collections', text: plural(games.length, 'juego', 'juegos') },
+      ...(fresh > 0 ? [{ icon: 'spark', text: plural(fresh, 'nuevo', 'nuevos') }] : []),
+      // Your hours with that console, once there are some
+      ...(played >= 60 ? [{ icon: 'time', text: t('{time} de juego', { time: formatPlaytime(played) }) }] : []),
     ]
   })
 
+  /** The label on the board's edge, like in a museum: who made what stands there, and when */
+  const label = $derived.by(() => {
+    if (game) return gamePlatform(game).name
+    if (channel.id === 'collections') return collections.visible.slice(0, 3).map((c) => c.name).join(', ')
+    const platform = getPlatform(channel.id)
+    return platform ? t('{maker}, {year}', { maker: platform.maker, year: platform.year }) : ''
+  })
+  /** On the other end of the edge: what it opens with */
+  const opensWith = $derived.by(() => {
+    const platform = game ? gamePlatform(game) : getPlatform(channel.id)
+    if (!platform) return ''
+    const emulator = game ? emulators.forGame(game) : emulators.forPlatform(platform)
+    return emulator ? t('Se abre con {emulator}', { emulator: emulator.name }) : t('Sin emulador todavía')
+  })
+
+  const wall = $derived(
+    game
+      ? { key: `game:${game.id}`, color: gamePlatform(game).color, ink: gamePlatform(game).ink }
+      : { key: channel.id, color: channel.color, ink: channel.ink },
+  )
+
+  // ── The boxes standing on the board ──
+  const STAND = { width: 860, height: 300, gap: 20 }
+  /** Up to five of the console's games */
+  const standing = $derived.by(() => {
+    const picked = shelf.best(games, 5)
+    const sizes = standBoxes(picked.map((g) => gamePlatform(g)), STAND)
+    return sizes.map((size, i) => ({ game: picked[i], ...size }))
+  })
+  /** Places for the games to come: the console's shape, or one of each without any game at all */
+  const places = $derived.by(() => {
+    if (!emptyLibrary && (games.length > 0 || onOptionsTile || onSurpriseTile)) return []
+    const own = getPlatform(channel.id)
+    const shapes = own ? [own, own, own] : ['ps2', 'psx', 'psp', 'snes'].map((id) => /** @type {any} */ (getPlatform(id)))
+    return standBoxes(shapes, STAND)
+  })
+  /** Continue playing: the game's screenshot and, in front, its box */
+  const shot = $derived(usableMedia(game?.background))
+  const gameBox = $derived(game ? standBoxes([gamePlatform(game)], { width: 420, height: 304, gap: 0 })[0] : null)
+
+  // ── The row of consoles. With many, it slides to show the focused one in the
+  // center, from one edge of the screen to the other ──
+  const SIDE = 112
+  const GAP = 44
+  const TOOL = 0.86 // the round tools are a bit smaller
+  const count = $derived(shelf.channels.length)
+  const fitTile = $derived(Math.floor((1696 - (count + tools.length - 1) * GAP) / (count + tools.length * TOOL)))
+  const tileSize = $derived(fitTile < 140 ? 148 : Math.min(160, fitTile))
+  /** Where a tile starts, and how wide it is @param {number} i */
+  const slot = (i) => ({
+    x: SIDE + Math.min(i, count) * (tileSize + GAP) + Math.max(0, i - count) * (tileSize * TOOL + GAP),
+    w: i < count ? tileSize : tileSize * TOOL,
+  })
+  const trackWidth = $derived(slot(tiles.length - 1).x + slot(tiles.length - 1).w + SIDE)
+  const center = $derived(slot(index).x + slot(index).w / 2)
+  const offset = $derived(Math.round(Math.max(0, Math.min(center - 960, trackWidth - 1920))))
+
   /** @param {number} i */
   function focusChannel(i) {
-    if (i === index || i < 0 || i >= ids.length) return
-    onFocusChange(ids[i])
+    if (i === index || i < 0 || i >= tiles.length) return
+    onFocusChange(tiles[i].id)
     sound.move()
+  }
+
+  function open() {
+    sound.select()
+    if (onOptionsTile) onOptions()
+    else if (onSurpriseTile) onSurprise()
+    else onOpen(channel.id)
   }
 
   $effect(() =>
@@ -194,18 +251,9 @@
           zone = 'recent'
           recentIndex = Math.min(recentIndex, recent.length - 1)
           sound.move()
-        } else if (action === 'a') {
-          sound.select()
-          if (onOptionsTile) onOptions()
-          else if (onSurpriseTile) onSurprise()
-          else onOpen(channel.id)
-        } else if (action === 'start') {
-          sound.select()
-          onOptions()
-        } else if (action === 'view') {
-          sound.select()
-          onSearch()
-        }
+        } else if (action === 'a') open()
+        else if (action === 'start') (sound.select(), onOptions())
+        else if (action === 'view') (sound.select(), onSearch())
       } else {
         if (action === 'left' && recentIndex > 0) (recentIndex--, sound.move())
         else if (action === 'right' && recentIndex < recent.length - 1) (recentIndex++, sound.move())
@@ -219,25 +267,20 @@
   )
 </script>
 
-<!-- The focused channel's color, soft from the top left: only a color, so it costs next to nothing -->
-<div class="tint" aria-hidden="true" style:--c={channel.color}></div>
+<section class="wall hero" style:--c={wall.color} style:--c-ink={wall.ink} aria-live="polite">
+  <TopBar back={false} {boot}>
+    {#if mode === 'browser'}
+      <p class="kbd-help">
+        {t(
+          'Sin control: flechas, Enter elige, Esc vuelve, X favorito, Y menú del juego, F ficha, R sorpréndeme, Q/E cambian de consola, Z/C saltan de letra, V busca, M abre Opciones. También sirve el mouse.',
+        )}
+      </p>
+    {/if}
+  </TopBar>
 
-<header class="top">
-  <Logo size={64} {boot} />
-  {#if mode === 'browser'}
-    <p class="kbd-help">
-      {t(
-        'Sin control: flechas, Enter elige, Esc vuelve, X favorito, Y menú del juego, F ficha, R sorpréndeme, Q/E cambian de consola, Z/C saltan de letra, V busca, M abre Opciones. También sirve el mouse.',
-      )}
-    </p>
-  {/if}
-  <Clock />
-</header>
-
-<section class="hero" aria-live="polite">
-  {#key channel.id}
-    <div class="hero-text">
-      {#if emptyLibrary && onOptionsTile}
+  {#key wall.key}
+    <div class="about" class:wide={Boolean(game) || onOptionsTile || onSurpriseTile}>
+      {#if emptyLibrary}
         <h1 class="long">{t('Aún no hay juegos')}</h1>
         <p class="first-steps">
           {t('Copia tus juegos a')} <code>{library.romRoot}\{t('<consola>')}</code>
@@ -245,88 +288,89 @@
           <code>{library.romFolderPath('ps2')}</code>{t(', y escanéalos desde Opciones.')}
         </p>
       {:else}
-        <h1 class:long={channel.name.length > 14}>{channel.name}</h1>
-        <ul class="chips">
-          {#each meta as item (item)}
-            <li>{item}</li>
+        <h1 class:long={!game && channel.name.length > 14} class:game={Boolean(game)} class:small={(game?.name.length ?? 0) > 22}>
+          {game ? game.name : channel.name}
+        </h1>
+        <ul class="facts">
+          {#each facts as fact (fact.text)}
+            <li class:alert={fact.alert}><ChannelIcon id={fact.icon} size={32} />{fact.text}</li>
           {/each}
         </ul>
       {/if}
     </div>
-    <div class="fan" class:hidden={onOptionsTile}>
-      {#if onSurpriseTile}
-        <!-- three cards face down: which one will it be? -->
+
+    <div class="stand">
+      {#if game && gameBox}
+        {#if shot}<div class="frame" style:--i="1"><img src={shot} alt="" decoding="async" /></div>{/if}
+        <div class="box front" class:alone={!shot} style:--i="0">
+          <CoverArt {game} platform={gamePlatform(game)} width={gameBox.w} height={gameBox.h} thumb />
+        </div>
+      {:else if onSurpriseTile}
+        <!-- three boxes in plain wrapping: which one will it be? -->
         {#each [0, 1, 2] as i (i)}
-          <div class="fan-card mystery" style:--i={i - 1}><span>?</span></div>
+          <div class="box mystery" class:lean={i === 0} style:--i={i}>?</div>
+        {/each}
+      {:else if onOptionsTile && !emptyLibrary}
+        <!-- what Options is about: Relix itself, one more relic on the shelf -->
+        <div class="box gem" style:--i="0"><Logo size={250} wordmark={false} /></div>
+      {:else if places.length > 0}
+        {#each places as place, i (i)}
+          <div class="box place" style:--i={i} style:width="{place.w}px" style:height="{place.h}px"></div>
+        {/each}
+      {:else}
+        {#each standing as box, i (box.game.id)}
+          <div class="box" class:lean={i === 0 && standing.length > 2} style:--i={i} style:--h="{box.h}px">
+            <CoverArt game={box.game} platform={gamePlatform(box.game)} width={box.w} height={box.h} thumb />
+          </div>
         {/each}
       {/if}
-      {#each fan as game, i (game.id)}
-        <div class="fan-card" style:--i={i - (fan.length - 1) / 2}>
-          <CoverArt {game} platform={getPlatform(game.system)} width={210} thumb />
-        </div>
-      {:else}
-        {#if !onSurpriseTile}<p class="empty">{t('Todavía no hay juegos aquí.')}</p>{/if}
-      {/each}
     </div>
   {/key}
+
+  <div class="board"><span>{label}</span><span>{opensWith}</span></div>
+  <!-- the bracket under the board: it slides to the console the wall is about -->
+  <span class="bracket" class:off={zone !== 'channels'} style:transform="translateX({center - offset - 46}px)" aria-hidden="true"></span>
 </section>
 
-<section class="shelf" class:dimmed={zone !== 'channels'} class:sliding style:--tile="{tileSize}px">
-  <div class="tray"></div>
-  <div class="track" style:gap="{SHELF_GAP}px" style:transform="translateX({-shelfOffset}px)">
-  {#each shelf.channels as ch, i (ch.id)}
-    {@const focused = zone === 'channels' && i === index}
-    <button
-      class="channel"
-      class:focused
-      class:boot
-      style:--tint={ch.color}
-      style:--delay="{i * 70}ms"
-      onmouseenter={() => ((zone = 'channels'), focusChannel(i))}
-      onclick={() => (sound.select(), onOpen(ch.id))}
-    >
-      <span class="tile focus-ring" class:focused style:background={ch.color}>
-        <ChannelIcon id={ch.id} color={ch.ink} size={Math.round(tileSize * 0.47)} />
-      </span>
-      <span class="label">{ch.shortName}</span>
-    </button>
-  {/each}
-  {#if !emptyLibrary}
-    <button
-      class="channel tool"
-      class:focused={surpriseFocused}
-      class:boot
-      style:--tint="var(--pop)"
-      style:--delay="{shelf.channels.length * 70}ms"
-      onmouseenter={() => ((zone = 'channels'), focusChannel(ids.length - 2))}
-      onclick={() => (sound.select(), onSurprise())}
-    >
-      <span class="tile round dice focus-ring" class:focused={surpriseFocused}>
-        <ChannelIcon id="dice" color="currentColor" size={Math.round(tileSize * 0.46)} />
-      </span>
-      <span class="label">{t('Sorpréndeme')}</span>
-    </button>
-  {/if}
-  <button
-    class="channel tool"
-    class:focused={optionsFocused}
-    class:boot
-    style:--tint="#8FA3BF"
-    style:--delay="{(shelf.channels.length + 1) * 70}ms"
-    onmouseenter={() => ((zone = 'channels'), focusChannel(ids.length - 1))}
-    onclick={() => (sound.select(), onOptions())}
-  >
-    <span class="tile round focus-ring" class:focused={optionsFocused}>
-      <ChannelIcon id="options" color="currentColor" size={Math.round(tileSize * 0.42)} />
-    </span>
-    {#if systemStatus.summary.errors > 0}
-      <!-- something to fix: it shows in Options › Checkup -->
-      <span class="alert" aria-label={plural(systemStatus.summary.errors, 'cosa por arreglar', 'cosas por arreglar')}>
-        {systemStatus.summary.errors}
-      </span>
-    {/if}
-    <span class="label">{t('Opciones')}</span>
-  </button>
+<section class="shelf" class:dimmed={zone !== 'channels'}>
+  <div class="track" style:transform="translateX({-offset}px)">
+    {#each tiles as tile, i (tile.id)}
+      {@const focused = zone === 'channels' && i === index}
+      {@const tool = i >= count}
+      <button
+        class="channel"
+        class:focused
+        class:boot
+        style:left="{slot(i).x}px"
+        style:width="{slot(i).w}px"
+        style:--tint={tile.color}
+        style:--delay="{i * 60}ms"
+        onmouseenter={() => ((zone = 'channels'), focusChannel(i))}
+        onclick={() => (zone === 'channels' && i === index ? open() : ((zone = 'channels'), focusChannel(i)))}
+      >
+        <span
+          class="tile focus-ring"
+          class:focused
+          class:round={tool}
+          class:dice={tile.id === 'surprise'}
+          style:background={tool ? undefined : tile.color}
+          style:height="{slot(i).w}px"
+        >
+          <ChannelIcon
+            id={tile.id === 'surprise' ? 'dice' : tile.id}
+            color={tool ? 'currentColor' : tile.ink}
+            size={Math.round(tileSize * (tool ? 0.44 : 0.48))}
+          />
+        </span>
+        {#if tile.id === 'options' && systemStatus.summary.errors > 0}
+          <!-- something to fix: it shows in Options › Checkup -->
+          <span class="alert-count" aria-label={plural(systemStatus.summary.errors, 'cosa por arreglar', 'cosas por arreglar')}>
+            {systemStatus.summary.errors}
+          </span>
+        {/if}
+        <span class="label">{tile.shortName}</span>
+      </button>
+    {/each}
   </div>
 </section>
 
@@ -334,38 +378,43 @@
   <section class="recent">
     <h2>{t('Seguir jugando')}</h2>
     <div class="recent-row">
-      {#each recent as game, i (game.id)}
-        {@const platform = gamePlatform(game)}
-        {@const played = library.playtime[game.id]}
+      {#each recent as item, i (item.id)}
+        {@const platform = gamePlatform(item)}
+        {@const played = library.playtime[item.id]}
+        {@const focused = zone === 'recent' && i === recentIndex}
+        {@const size = fitBox(platform.coverAspect, 112, 104)}
         <button
-          class="recent-item focus-ring"
-          class:focused={zone === 'recent' && i === recentIndex}
+          class="recent-item"
+          class:focused
           style:--tint={platform.color}
           onmouseenter={() => ((zone = 'recent'), (recentIndex = i))}
-          onclick={() => onLaunch(game)}
+          onclick={() => onLaunch(item)}
         >
-          <CoverArt {game} {platform} width={84} showTitle={false} thumb />
+          <span class="recent-box focus-ring" class:focused>
+            <CoverArt game={item} {platform} width={size.w} height={size.h} showTitle={false} thumb />
+          </span>
           <span class="recent-text">
-            <strong>{game.name}</strong>
+            <strong>{item.name}</strong>
             <span
-              >{game.id === comeback?.id
+              >{item.id === comeback?.id
                 ? // whole hours (it has 2 or more): the line stays short
-                  `${t('¿Lo retomas?')} · ${formatPlaytime(Math.floor((played?.seconds ?? 0) / 3600) * 3600)}`
+                  t('¿Lo retomas? {time}', { time: formatPlaytime(Math.floor((played?.seconds ?? 0) / 3600) * 3600) })
                 : played
-                  ? `${platform.shortName} · ${formatPlaytime(played.seconds)}`
+                  ? t('{time} en {console}', { time: formatPlaytime(played.seconds), console: platform.shortName })
                   : platform.shortName}</span
             >
           </span>
         </button>
       {/each}
     </div>
+    <div class="low-board"></div>
   </section>
 {/if}
 
 <HintBar
   hints={zone === 'channels'
     ? [
-        { button: 'a', label: t('Abrir') },
+        { button: 'a', label: onSurpriseTile ? t('Elegir uno') : t('Abrir') },
         { button: 'view', label: t('Buscar') },
         { button: 'start', label: t('Opciones') },
       ]
@@ -377,92 +426,142 @@
 />
 
 <style>
-  .tint {
+  /* ── The wall and its board ────────────── */
+  .hero {
     position: absolute;
-    inset: 0;
-    pointer-events: none;
-    background-color: color-mix(in oklab, var(--c) 24%, transparent);
-    mask-image: radial-gradient(120% 95% at 22% 8%, #000 0%, rgb(0 0 0 / 0.5) 45%, transparent 78%);
-    transition: background-color 600ms ease;
+    inset: 0 0 auto;
+    height: 452px;
   }
-  :global(:root[data-theme='dark']) .tint {
-    background-color: color-mix(in oklab, var(--c) 18%, transparent);
+  /* the logo and the clock are on the wall: in its ink */
+  .hero > :global(.top) {
+    --ink-soft: var(--wall-soft);
   }
-  @media (prefers-reduced-motion: reduce) {
-    .tint {
-      transition: none;
-    }
-  }
-  .top {
-    position: absolute;
-    top: 56px;
-    left: 112px;
-    right: 112px;
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
+  .hero > :global(.top .clock) {
+    color: var(--wall-ink);
   }
   .kbd-help {
-    max-width: 880px;
-    margin: 0;
-    padding: 12px 24px;
+    width: 880px;
+    margin: 0 0 0 -230px;
+    padding: 8px 24px;
     border-radius: 24px;
-    background: rgb(var(--glass) / 0.7);
-    font-size: 22px;
-    line-height: 1.4;
+    background: rgb(var(--glass) / 0.8);
+    font-size: 20px;
+    line-height: 1.35;
     color: var(--ink-soft);
     text-align: center;
   }
-  /* ── Hero ──────────────────────────────── */
-  .hero {
-    position: absolute;
-    top: 170px;
-    left: 112px;
-    right: 112px;
-    height: 360px;
-  }
-  .hero-text {
+  .board {
     position: absolute;
     left: 0;
-    top: 60px;
-    max-width: 1000px;
-    animation: slide-in 320ms var(--spring) both;
+    right: 0;
+    top: 452px;
+    height: 38px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 2px 112px 0;
+    background: var(--board);
+    border-top: 4px solid var(--board-edge);
+    color: #ffffff;
+    font-weight: 700;
+    font-size: 22px;
+    line-height: 1;
+    transition:
+      background-color 420ms ease,
+      border-color 420ms ease;
+  }
+  /* what the board casts on the wall under it */
+  .board::after {
+    content: '';
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 100%;
+    height: 26px;
+    background: linear-gradient(rgb(var(--shadow) / 0.16), transparent);
+    pointer-events: none;
+  }
+  .bracket {
+    position: absolute;
+    left: 0;
+    top: 490px;
+    width: 92px;
+    height: 24px;
+    background: var(--board);
+    clip-path: polygon(0 0, 100% 0, 62% 82%, 56% 100%, 44% 100%, 38% 82%);
+    transition:
+      transform 320ms var(--spring),
+      opacity 160ms ease,
+      background-color 420ms ease;
+  }
+  .bracket.off {
+    opacity: 0;
+  }
+
+  .about {
+    position: absolute;
+    left: 112px;
+    bottom: 36px;
+    width: 860px;
+    animation: name-in 300ms var(--spring) both;
+  }
+  .about.wide {
+    width: 1020px;
   }
   h1 {
     margin: 0;
     font-family: var(--font-display);
     font-weight: 800;
-    font-size: 124px;
+    font-size: 118px;
     line-height: 0.95;
     letter-spacing: -0.03em;
-    white-space: nowrap;
   }
-  /* "PlayStation Portable", "Game Boy Advance": on one line, without touching the fan */
+  /* "PlayStation Portable", "Game Boy Advance": on one line, without touching the boxes */
   h1.long {
-    font-size: 88px;
+    font-size: 84px;
   }
-  .chips {
+  h1.game {
+    font-size: 84px;
+    text-wrap: balance;
+    display: -webkit-box;
+    -webkit-line-clamp: 3;
+    line-clamp: 3;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    padding-bottom: 6px;
+  }
+  h1.game.small {
+    font-size: 60px;
+  }
+  .facts {
     display: flex;
     flex-wrap: wrap;
-    gap: 12px;
+    gap: 8px 38px;
     list-style: none;
-    margin: 28px 0 0;
+    margin: 22px 0 0;
     padding: 0;
   }
-  .chips li {
-    background: var(--cloud);
-    border-radius: 999px;
-    padding: 8px 22px 10px;
+  .facts li {
+    display: flex;
+    align-items: center;
+    gap: 12px;
     font-weight: 700;
-    font-size: 26px;
-    color: var(--ink-soft);
+    font-size: 28px;
+    line-height: 1.2;
+  }
+  .facts li.alert {
+    padding: 4px 18px 4px 12px;
+    margin: -4px 0;
+    border-radius: 999px;
+    background: var(--cloud);
+    color: var(--ink);
   }
   .first-steps {
-    max-width: 980px;
-    margin: 28px 0 0;
-    font-size: 30px;
-    line-height: 1.55;
-    color: var(--ink-soft);
+    max-width: 780px;
+    margin: 20px 0 0;
+    font-size: 28px;
+    line-height: 1.6;
+    font-weight: 600;
   }
   .first-steps code {
     font-family: var(--font-body);
@@ -470,220 +569,211 @@
     color: var(--ink);
     background: var(--cloud);
     padding: 2px 12px;
-    border-radius: 12px;
-  }
-  .chips li:first-child {
-    color: var(--ink);
-  }
-  .fan.hidden {
-    display: none;
-  }
-  .fan {
-    position: absolute;
-    right: 200px;
-    top: 0;
-    width: 420px;
-    height: 330px;
-  }
-  .fan-card {
-    position: absolute;
-    left: 50%;
-    top: 30px;
-    transform: translateX(calc(-50% + var(--i) * 165px)) rotate(calc(var(--i) * 8deg));
-    transform-origin: 50% 120%;
-    box-shadow: 0 18px 30px -16px rgb(var(--shadow) / 0.45);
-    border-radius: 22px;
-    animation: deal 380ms var(--spring) both;
-    animation-delay: calc((var(--i) + 1) * 50ms);
-  }
-  .fan-card:nth-child(2) {
-    z-index: 1;
-  }
-  /* the die's cards: face down, with the cover's size */
-  .fan-card.mystery {
-    display: grid;
-    place-items: center;
-    width: 210px;
-    height: 296px;
-    background: linear-gradient(160deg, color-mix(in oklab, var(--pop) 70%, white), var(--pop));
-    color: var(--on-color);
-    font-family: var(--font-display);
-    font-weight: 800;
-    font-size: 120px;
-    line-height: 1;
-  }
-  .fan-card.mystery span {
-    padding-top: 12px;
-  }
-  .empty {
-    position: absolute;
-    right: 0;
-    top: 130px;
-    margin: 0;
-    font-size: 28px;
-    font-weight: 700;
-    color: var(--ink-soft);
+    border-radius: 10px;
   }
 
-  /* ── Row of channels ───────────────────── */
+  /* what stands on the board, against the right */
+  .stand {
+    position: absolute;
+    right: 112px;
+    bottom: 0;
+    display: flex;
+    align-items: flex-end;
+    gap: 20px;
+  }
+  .box {
+    flex: none;
+    transform-origin: 50% 100%;
+    border-radius: 10px;
+    box-shadow: 10px 0 18px -10px rgb(0 0 0 / 0.35);
+    animation: drop 340ms calc(var(--i) * 38ms) var(--spring) both;
+  }
+  /* the first one leans on the others, like the last book on a shelf */
+  .box.lean {
+    transform-origin: 100% 100%;
+    margin-right: 6px;
+    animation-name: drop-leaning;
+    rotate: 5deg;
+  }
+  .box.mystery {
+    display: grid;
+    place-items: center;
+    width: 213px;
+    height: 300px;
+    padding-top: 16px;
+    background: var(--cloud);
+    color: var(--pop);
+    font-family: var(--font-display);
+    font-weight: 800;
+    font-size: 130px;
+    line-height: 1;
+  }
+  .box.gem {
+    margin: 0 90px -34px 0;
+    box-shadow: none;
+  }
+  .box.place {
+    border: 4px dashed color-mix(in oklab, var(--wall-ink) 45%, transparent);
+    border-bottom: 0;
+    border-radius: 12px 12px 0 0;
+    box-shadow: none;
+  }
+  .frame {
+    order: 2;
+    margin-left: -76px;
+    width: 440px;
+    height: 292px;
+    padding: 12px;
+    border-radius: 14px 14px 0 0;
+    background: var(--cloud);
+    animation: drop 340ms 60ms var(--spring) both;
+  }
+  .frame img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    border-radius: 6px 6px 0 0;
+    object-fit: cover;
+  }
+  .box.front {
+    order: 1;
+    z-index: 1;
+  }
+
+  /* ── The consoles ──────────────────────── */
   .shelf {
     position: absolute;
-    left: 112px;
-    right: 112px;
-    top: 520px;
-    padding-top: 30px;
+    left: 0;
+    right: 0;
+    top: 540px;
+    height: 210px;
     transition: opacity 200ms ease;
   }
-  /* from left to right: with few consoles they don't end up apart at the ends */
+  .shelf.dimmed {
+    opacity: 0.55;
+  }
   .track {
-    position: relative;
-    display: flex;
-    padding: 0 48px;
+    position: absolute;
+    inset: 0;
     transition: transform 320ms var(--spring);
   }
-  /* when sliding, the channels are cut at the tray's edges (that
-     says there are more); above and below there's room for the ring and the shadow */
-  .shelf.sliding {
-    clip-path: inset(-80px 0 -120px 0);
-  }
-  .shelf.sliding .channel {
-    width: var(--tile);
-    flex: none;
-  }
-  .shelf.sliding .channel.tool {
-    width: calc(var(--tile) * 0.85);
-  }
-  .shelf.dimmed {
-    opacity: 0.6;
-  }
-  .tray {
-    position: absolute;
-    inset: 110px 0 -18px;
-    border-radius: 56px;
-    background: rgb(var(--glass) / 0.65);
-  }
   .channel {
-    position: relative;
+    position: absolute;
+    top: 0;
     display: flex;
     flex-direction: column;
     align-items: center;
     gap: 14px;
-    border-radius: 60px;
-    padding: 0;
-  }
-  .channel {
     transition: transform 260ms var(--spring);
   }
   .channel.focused {
-    transform: translateY(-14px) scale(1.1);
+    transform: translateY(6px) scale(1.1);
+  }
+  .tile {
+    display: grid;
+    place-items: center;
+    width: 100%;
+    border-radius: 30%;
+    box-shadow: inset 0 -9px 0 rgb(0 0 0 / 0.1);
   }
   /* the button already scales; the tile only adds the ring */
   .tile.focus-ring.focused {
     transform: none;
     box-shadow:
-      inset 0 -10px 0 rgb(0 0 0 / 0.1),
-      0 0 0 7px var(--ring-gap),
-      0 0 0 15px var(--pop),
-      0 30px 40px -12px color-mix(in oklab, var(--tint) 75%, transparent);
-  }
-  .tile {
-    display: grid;
-    place-items: center;
-    width: var(--tile);
-    height: var(--tile);
-    border-radius: calc(var(--tile) * 0.3);
-    box-shadow: inset 0 -10px 0 rgb(0 0 0 / 0.1);
-  }
-  /* things to fix (Options › Checkup), on the icon's edge */
-  .alert {
-    position: absolute;
-    top: calc(var(--tile) * 0.03);
-    right: calc(var(--tile) * -0.04);
-    display: grid;
-    place-items: center;
-    min-width: 46px;
-    height: 46px;
-    padding: 3px 10px 0;
-    border-radius: 999px;
-    border: 4px solid var(--cloud);
-    background: var(--pop);
-    color: var(--on-color);
-    font-family: var(--font-display);
-    font-weight: 800;
-    font-size: 24px;
-    line-height: 1;
+      inset 0 -9px 0 rgb(0 0 0 / 0.1),
+      0 0 0 6px var(--ring-gap),
+      0 0 0 13px var(--pop),
+      0 26px 34px -14px color-mix(in oklab, var(--tint) 75%, transparent);
   }
   /* the die and Options: round, so they read as tools and not as consoles */
   .tile.round {
-    width: calc(var(--tile) * 0.85);
-    height: calc(var(--tile) * 0.85);
-    margin: calc(var(--tile) * 0.075) 0;
+    margin: 10px 0;
     border-radius: 50%;
     background: var(--cloud);
-    box-shadow: inset 0 -8px 0 rgb(var(--shadow) / 0.08);
   }
-  /* one class less than the focused tile's rule: a third one here took its ring away */
   .tile.dice {
     background: var(--pop);
     color: var(--on-color);
-    box-shadow: inset 0 -8px 0 rgb(0 0 0 / 0.12);
   }
   .label {
     font-family: var(--font-display);
     font-weight: 700;
-    /* it shrinks along with the icons when there are many channels */
-    font-size: min(30px, calc(var(--tile) * 0.163));
+    font-size: 26px;
+    line-height: 1.1;
     white-space: nowrap;
-    padding-bottom: 6px;
+    transition: transform 260ms var(--spring);
+  }
+  /* the ring takes some of the room under the tile */
+  .channel.focused .label {
+    transform: translateY(8px);
+  }
+  /* things to fix (Options › Checkup), on the icon's edge */
+  .alert-count {
+    position: absolute;
+    top: 4px;
+    right: -8px;
+    display: grid;
+    place-items: center;
+    min-width: 44px;
+    height: 44px;
+    padding: 3px 9px 0;
+    border-radius: 999px;
+    border: 4px solid var(--sky);
+    background: var(--bad);
+    color: #ffffff;
+    font-family: var(--font-display);
+    font-weight: 800;
+    font-size: 23px;
+    line-height: 1;
   }
   .channel.boot {
-    animation: rise 520ms var(--spring) both;
-    animation-delay: calc(250ms + var(--delay));
+    animation: rise 480ms calc(200ms + var(--delay)) var(--spring) both;
   }
 
-  /* ── Continue playing ──────────────────── */
+  /* ── Continue playing, on its own board ── */
   .recent {
     position: absolute;
     left: 112px;
-    top: 812px;
-    right: 600px;
+    right: 112px;
+    top: 768px;
   }
   .recent h2 {
-    margin: 0 0 22px;
+    margin: 0 0 24px;
     font-family: var(--font-display);
     font-weight: 700;
     font-size: 28px;
+    line-height: 1.1;
     color: var(--ink-soft);
   }
-  /* the focused one's ring (11 px, and it grows 4 %) fits in the gap to its neighbor */
   .recent-row {
-    display: flex;
-    gap: 28px;
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 36px;
+    height: 112px;
   }
   .recent-item {
     display: flex;
-    align-items: center;
+    align-items: flex-end;
     gap: 20px;
-    width: 384px;
-    padding: 10px 22px 10px 10px;
-    border-radius: 30px;
-    background: var(--cloud);
+    min-width: 0;
     text-align: left;
   }
-  /* at the very bottom there's no room to rise: it only grows a little and gets the ring */
-  .recent-item.focus-ring.focused {
-    transform: scale(1.04);
+  .recent-box {
+    flex: none;
+    border-radius: 7px;
   }
-  .recent-item :global(.cover) {
-    border-radius: 16px;
+  .recent-box.focus-ring.focused {
+    transform: translateY(-9px) scale(1.04);
   }
-
   .recent-text {
     display: flex;
     flex-direction: column;
+    justify-content: center;
+    gap: 2px;
     min-width: 0;
+    height: 104px;
   }
-  /* the name on up to two lines: the card is tall enough for its cover */
+  /* the name on up to two lines */
   .recent-text strong {
     font-weight: 700;
     font-size: 26px;
@@ -695,29 +785,42 @@
     overflow: hidden;
   }
   .recent-text span {
-    font-size: 22px;
+    font-size: 23px;
     color: var(--ink-soft);
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
   }
+  .low-board {
+    height: 12px;
+    margin: 0 -112px;
+    background: var(--sky-deep);
+    border-top: 3px solid var(--cloud);
+  }
 
   @keyframes rise {
     from {
       opacity: 0;
-      transform: translateY(60px);
+      transform: translateY(50px);
     }
   }
-  @keyframes slide-in {
+  @keyframes name-in {
     from {
       opacity: 0;
-      transform: translateX(-24px);
+      transform: translateX(-20px);
     }
   }
-  @keyframes deal {
+  /* the boxes are put on the board: they come down and settle */
+  @keyframes drop {
     from {
       opacity: 0;
-      transform: translateX(-50%) translateY(40px) rotate(0deg);
+      transform: translateY(-34px);
+    }
+  }
+  @keyframes drop-leaning {
+    from {
+      opacity: 0;
+      transform: translateY(-34px) rotate(-5deg);
     }
   }
 </style>

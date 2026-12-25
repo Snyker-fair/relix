@@ -19,18 +19,17 @@
   --cloud: #ffffff;
   --pop: #ff4f87;
   --pop-soft: #ffd6e4;
+  --bad: #d3313f; /* what has to be fixed: not the gem's pink, which is the focus */
   --sun: #ffe08a;
   --glint: #ffc23d; /* the logo's X sparkle */
 
   /* Surfaces that change with the theme (see the "Night blue" block below) */
-  --sky-rgb: 221 235 247; /* the background, for translucent veils */
   --ok-bg: #d9f2dc; /* "Installed", "Ready", ✓ */
   --ok-ink: #1d5a27;
   --on-color: #ffffff; /* text on the pink or a color: always white */
   --ring-gap: #ffffff; /* the gap between what's focused and its pink ring */
   --shadow: 35 48 74; /* shadows and veils (r g b) */
   --glass: 255 255 255; /* translucent pills over the background (r g b) */
-  --glow: rgb(255 255 255 / 0.85); /* the shine at the top left */
 
   /* Xbox controller buttons */
   --btn-a: #2f9638;
@@ -55,7 +54,6 @@
  */
 :root[data-theme='dark'] {
   --sky: #0f1524;
-  --sky-rgb: 15 21 36;
   --sky-deep: #1f2a42;
   --ink: #eef2fa;
   --ink-soft: #a3b0c8;
@@ -67,7 +65,6 @@
   --ring-gap: #0f1524;
   --shadow: 0 0 0;
   --glass: 27 36 56;
-  --glow: rgb(74 98 160 / 0.32);
 
   color-scheme: dark;
 }
@@ -100,6 +97,35 @@ button {
   border: 0;
   padding: 0;
   cursor: pointer;
+}
+/* Relix draws its own focus (the pink ring): with the browser's outline on the last
+   button clicked there would be two */
+button:focus-visible {
+  outline: none;
+}
+
+/*
+ * The shelf: a wall in a console's color (or a channel's) with its board. A .wall
+ * gets --c and --c-ink (platforms.js, channels.js) and gives the colors for what's on
+ * it: --wall-ink and --wall-soft for the text, --board for the board and white for the
+ * label on its edge. Every console's ink reads at least at 4.5:1 on its wall.
+ */
+.wall {
+  --wall: color-mix(in oklab, var(--c) 84%, white);
+  --wall-ink: var(--c-ink);
+  --wall-soft: color-mix(in oklab, var(--c-ink) 90%, var(--wall));
+  --board: color-mix(in oklab, var(--c) 54%, black);
+  --board-edge: color-mix(in oklab, var(--c) 46%, white);
+  background-color: var(--wall);
+  color: var(--wall-ink);
+  transition: background-color 420ms ease;
+}
+:root[data-theme='dark'] .wall {
+  --wall: color-mix(in oklab, var(--c) 45%, #0b0f1a);
+  --wall-ink: #f3f6fc;
+  --wall-soft: color-mix(in oklab, #f3f6fc 82%, var(--wall));
+  --board: color-mix(in oklab, var(--c) 62%, black);
+  --board-edge: color-mix(in oklab, var(--c) 86%, black);
 }
 
 /* Shared focus ring: white ring + bubblegum ring + a shadow in its own color */

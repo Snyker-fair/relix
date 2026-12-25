@@ -1,25 +1,28 @@
 <script>
-  // Options: the sections (LB/RB), each one in src/screens/options/. This screen
-  // holds the tabs, the left panel, which row has the focus and the list that
-  // slides; the section on screen draws its rows and says what they do.
+  // Options: the sections (LB/RB) in a list on the left, each one in
+  // src/screens/options/. This screen holds that list, which row has the focus and the
+  // rows that slide; the section on screen draws its rows and says what they do.
   import { untrack } from 'svelte'
   import { t } from '../lib/i18n/i18n.svelte.js'
-  import Clock from '../lib/ui/Clock.svelte'
+  import ChannelIcon from '../lib/ui/ChannelIcon.svelte'
+  import { RELIX } from '../lib/ui/channels.js'
   import { plural } from '../lib/ui/format.js'
   import HintBar from '../lib/ui/HintBar.svelte'
-  import { dispatch, pushHandler } from '../lib/ui/input.js'
+  import { pushHandler } from '../lib/ui/input.js'
   import Logo from '../lib/ui/Logo.svelte'
-  import PadButton from '../lib/ui/PadButton.svelte'
   import { sound } from '../lib/ui/sound.js'
   import { systemStatus } from '../lib/ui/systemStatus.svelte.js'
-  import About from './About.svelte'
+  import TopBar from '../lib/ui/TopBar.svelte'
   import LogViewer from './LogViewer.svelte'
+  import About from './options/About.svelte'
   import CheckSection from './options/CheckSection.svelte'
   import ConsolesSection from './options/ConsolesSection.svelte'
   import CoversSection from './options/CoversSection.svelte'
+  import Facts from './options/Facts.svelte'
   import Intro from './options/Intro.svelte'
   import LibrarySection from './options/LibrarySection.svelte'
   import PreferencesSection from './options/PreferencesSection.svelte'
+  import YourTime from './options/YourTime.svelte'
   import './options/rows.css'
 
   /** @typedef {import('./options/section.js').Section} Section @typedef {import('./options/section.js').Hint} Hint */
@@ -53,31 +56,34 @@
 
   // Sections: they change with LB/RB, just like the consoles in the library
   const SECTIONS = $derived([
-    { id: 'library', name: t('Biblioteca') },
-    { id: 'consoles', name: t('Consolas') },
-    { id: 'check', name: t('Revisión') },
-    { id: 'covers', name: t('Portadas') },
-    { id: 'preferences', name: t('Preferencias') },
-    { id: 'about', name: t('Acerca de') },
+    { id: 'library', icon: 'usb', name: t('Biblioteca') },
+    { id: 'consoles', icon: 'gamepad', name: t('Consolas') },
+    { id: 'check', icon: 'check', name: t('Revisión') },
+    { id: 'covers', icon: 'cover', name: t('Portadas') },
+    { id: 'preferences', icon: 'options', name: t('Preferencias') },
+    { id: 'time', icon: 'time', name: t('Tu tiempo') },
+    { id: 'about', icon: '', name: t('Acerca de') },
   ])
-  /** Each list's name and its rows' size: Library, Consoles and Covers are long, Checkup's grow with their text */
+  /** Each list's name for screen readers */
   const LISTS = $derived(
-    /** @type {Record<string, { label: string, kind: string }>} */ ({
-      library: { label: t('Escanear consolas'), kind: 'compact' },
-      consoles: { label: t('Emulador de cada consola'), kind: 'compact' },
-      check: { label: t('Revisión del sistema'), kind: 'review' },
-      covers: { label: t('Portadas'), kind: 'compact' },
-      preferences: { label: t('Preferencias'), kind: '' },
+    /** @type {Record<string, string>} */ ({
+      library: t('Escanear consolas'),
+      consoles: t('Emulador de cada consola'),
+      check: t('Revisión del sistema'),
+      covers: t('Portadas'),
+      preferences: t('Preferencias'),
     }),
   )
 
   // It only matters on opening (e.g. back to Covers from "Pick by hand")
   // svelte-ignore state_referenced_locally
   let section = $state(initialSection)
+  /** The ones to read: no rows and nothing to focus */
+  const readOnly = $derived(section === 'time' || section === 'about')
   let index = $state(0)
-  /** The section on screen (none in About: it's read-only) */
+  /** The section on screen (none in the ones to read) */
   let current = $state(/** @type {Section | undefined} */ (undefined))
-  const ROWS = $derived(section === 'about' ? [] : (current?.rows() ?? []))
+  const ROWS = $derived(readOnly ? [] : (current?.rows() ?? []))
   /** The diagnostic log viewer, on top of Checkup */
   let showLog = $state(false)
 
@@ -102,7 +108,7 @@
     const el = /** @type {HTMLElement | undefined} */ (rowsEl?.children[index])
     const view = rowsEl?.parentElement?.clientHeight ?? 0
     if (!rowsEl || !el || !view) return
-    const MARGIN = 28
+    const MARGIN = 32
     const top = el.offsetTop
     const bottom = top + el.offsetHeight
     const max = Math.max(0, rowsEl.scrollHeight - view)
@@ -119,7 +125,7 @@
     { button: 'lb', also: 'rb', label: t('Secciones') },
     { button: 'b', label: t('Volver') },
   ])
-  const hints = $derived(section === 'about' || !current ? COMMON : current.hints(COMMON))
+  const hints = $derived(readOnly || !current ? COMMON : current.hints(COMMON))
 
   /** @param {string} id */
   function openSection(id) {
@@ -156,45 +162,45 @@
   )
 </script>
 
-<header class="top">
-  <button class="back" onclick={() => dispatch('b')}>
-    <PadButton name="b" size={30} />
-    <Logo size={34} />
-  </button>
+<TopBar>
+  <h2>{SECTIONS.find((s) => s.id === section)?.name}</h2>
+  <Facts {section} />
+</TopBar>
 
-  <nav class="tabs" aria-label={t('Secciones')}>
-    <button class="bumper" onclick={() => dispatch('lb')} aria-label={t('Sección anterior')}>
-      <PadButton name="lb" size={30} />
-    </button>
+<nav class="wall side" style:--c={RELIX.color} style:--c-ink={RELIX.ink} aria-label={t('Secciones')}>
+  <h1>{t('Opciones')}</h1>
+  <ul>
     {#each SECTIONS as s (s.id)}
-      <button class="tab" class:active={s.id === section} onclick={() => openSection(s.id)}>
-        {s.name}
-        {#if s.id === 'check' && systemStatus.summary.errors > 0}
-          <!-- the same count as the Options tile on the home screen: what's left to fix -->
-          <span class="tab-alert" aria-label={plural(systemStatus.summary.errors, 'cosa por arreglar', 'cosas por arreglar')}>
-            {systemStatus.summary.errors}
+      <li>
+        <button class="tab" class:active={s.id === section} onclick={() => openSection(s.id)}>
+          <span class="icon">
+            {#if s.icon}<ChannelIcon id={s.icon} color="currentColor" size={36} />{:else}<Logo size={31} wordmark={false} />{/if}
           </span>
-        {/if}
-      </button>
+          {s.name}
+          {#if s.id === 'check' && systemStatus.summary.errors > 0}
+            <!-- the same count as the Options tile on the home screen: what's left to fix -->
+            <span class="tab-alert" aria-label={plural(systemStatus.summary.errors, 'cosa por arreglar', 'cosas por arreglar')}>
+              {systemStatus.summary.errors}
+            </span>
+          {/if}
+        </button>
+      </li>
     {/each}
-    <button class="bumper" onclick={() => dispatch('rb')} aria-label={t('Sección siguiente')}>
-      <PadButton name="rb" size={30} />
-    </button>
-  </nav>
+  </ul>
+  <Intro {section} />
+</nav>
 
-  <Clock />
-</header>
-
-<Intro {section} />
-
-{#if section === 'about'}
+{#if section === 'time'}
+  <YourTime />
+{:else if section === 'about'}
   <About />
 {:else}
   <!-- With twelve consoles the rows don't fit: the list slides to show the focused one -->
   <div class="rows-window">
     <section
-      class="rows {LISTS[section].kind}"
-      aria-label={LISTS[section].label}
+      class="rows"
+      class:review={section === 'check'}
+      aria-label={LISTS[section]}
       bind:this={rowsEl}
       style:transform="translateY({-rowsScroll}px)"
     >
@@ -228,65 +234,83 @@
 {/if}
 
 <style>
-  .top {
+  h2 {
+    flex: none;
+    margin: 0 34px 0 0;
+    padding-top: 4px;
+    font-family: var(--font-display);
+    font-weight: 800;
+    font-size: 44px;
+    line-height: 1.1;
+  }
+  .side {
     position: absolute;
-    top: 56px;
-    left: 112px;
-    right: 112px;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
+    left: 0;
+    top: 0;
+    bottom: 0;
+    width: 688px;
+    padding: 152px 48px 0 112px;
   }
-  .tabs {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    padding: 8px;
-    border-radius: 999px;
-    background: rgb(var(--glass) / 0.65);
+  h1 {
+    margin: 0 0 14px;
+    font-family: var(--font-display);
+    font-weight: 800;
+    font-size: 64px;
+    line-height: 1;
+    letter-spacing: -0.02em;
   }
-  .bumper {
-    padding: 0 8px;
+  ul {
+    list-style: none;
+    margin: 0 0 0 -14px;
+    padding: 0;
   }
   .tab {
-    position: relative;
-    font-family: var(--font-display);
-    font-weight: 700;
-    font-size: 26px;
-    padding: 8px 24px 6px;
-    border-radius: 999px;
-    color: var(--ink-soft);
-    transition:
-      background 160ms ease,
-      color 160ms ease;
-  }
-  .tab-alert {
-    position: absolute;
-    top: -14px;
-    right: -10px;
-    display: grid;
-    place-items: center;
-    min-width: 34px;
-    height: 34px;
-    padding: 3px 8px 0;
-    border-radius: 999px;
-    border: 3px solid var(--cloud);
-    background: var(--pop);
-    color: var(--on-color);
-    font-weight: 800;
-    font-size: 22px;
-    line-height: 1;
-  }
-  .tab.active {
-    background: var(--ink);
-    color: var(--cloud);
-  }
-  .back {
     display: flex;
     align-items: center;
-    gap: 12px;
-    padding: 8px 22px 8px 10px;
+    gap: 18px;
+    width: 100%;
+    height: 64px;
+    padding: 0 20px 0 14px;
+    border-radius: 18px;
+    font-family: var(--font-display);
+    font-weight: 700;
+    font-size: 30px;
+    line-height: 1;
+    color: var(--wall-soft);
+    text-align: left;
+    transition:
+      background-color 160ms ease,
+      color 160ms ease;
+  }
+  .icon {
+    display: grid;
+    place-items: center;
+    width: 40px;
+    margin-top: -4px;
+  }
+  /* white in both themes: the panels' slate wouldn't stand out on the dark wall */
+  .tab.active {
+    background: #ffffff;
+    color: #23304a;
+  }
+  /* the gear's hole takes the color of what's behind it */
+  .icon {
+    --cloud: var(--wall);
+  }
+  .tab.active .icon {
+    --cloud: #ffffff;
+  }
+  .tab-alert {
+    display: grid;
+    place-items: center;
+    min-width: 38px;
+    height: 38px;
+    margin: -4px 0 0 auto;
+    padding: 3px 10px 0;
     border-radius: 999px;
-    background: var(--cloud);
+    background: var(--bad);
+    color: #ffffff;
+    font-weight: 800;
+    font-size: 23px;
   }
 </style>
