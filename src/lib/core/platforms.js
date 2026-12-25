@@ -37,6 +37,7 @@
  * @property {string} libretro      The console's folder in libretro-thumbnails (covers)
  * @property {string} wikipedia     Its English Wikipedia article: Relix finds its Wikidata item from it (game info)
  * @property {number} coverAspect   Width / height of its box (PS1 is square, SNES is landscape)
+ * @property {number} boxHeight     How tall its box is next to a DVD case (PS1's jewel case, about two thirds)
  */
 
 /** @param {string} id @param {string} name @param {string} core @param {string} [note] */
@@ -79,6 +80,7 @@ export const PLATFORMS = [
     libretro: 'Sony - PlayStation',
     wikipedia: 'PlayStation (console)',
     coverAspect: 1,
+    boxHeight: 0.66,
   },
   {
     id: 'ps2',
@@ -94,6 +96,7 @@ export const PLATFORMS = [
     libretro: 'Sony - PlayStation 2',
     wikipedia: 'PlayStation 2',
     coverAspect: 0.71,
+    boxHeight: 1,
   },
   {
     id: 'psp',
@@ -112,6 +115,7 @@ export const PLATFORMS = [
     libretro: 'Sony - PlayStation Portable',
     wikipedia: 'PlayStation Portable',
     coverAspect: 0.58,
+    boxHeight: 0.93,
   },
 
   // ── Nintendo ──────────────────────────────────────────
@@ -132,6 +136,7 @@ export const PLATFORMS = [
     libretro: 'Nintendo - Super Nintendo Entertainment System',
     wikipedia: 'Super Nintendo Entertainment System',
     coverAspect: 1.38,
+    boxHeight: 0.67,
   },
   {
     id: 'n64',
@@ -150,6 +155,7 @@ export const PLATFORMS = [
     libretro: 'Nintendo - Nintendo 64',
     wikipedia: 'Nintendo 64',
     coverAspect: 1.38,
+    boxHeight: 0.7,
   },
   {
     id: 'gba',
@@ -169,6 +175,7 @@ export const PLATFORMS = [
     libretro: 'Nintendo - Game Boy Advance',
     wikipedia: 'Game Boy Advance',
     coverAspect: 1,
+    boxHeight: 0.66,
   },
   {
     id: 'gc',
@@ -189,6 +196,7 @@ export const PLATFORMS = [
     libretro: 'Nintendo - GameCube',
     wikipedia: 'GameCube',
     coverAspect: 0.71,
+    boxHeight: 1,
   },
   {
     id: 'wiiu',
@@ -206,6 +214,7 @@ export const PLATFORMS = [
     libretro: 'Nintendo - Wii U',
     wikipedia: 'Wii U',
     coverAspect: 0.71,
+    boxHeight: 1,
   },
   {
     id: 'n3ds',
@@ -225,6 +234,7 @@ export const PLATFORMS = [
     libretro: 'Nintendo - Nintendo 3DS',
     wikipedia: 'Nintendo 3DS',
     coverAspect: 0.9,
+    boxHeight: 0.72,
   },
 
   // ── Sega ──────────────────────────────────────────────
@@ -245,6 +255,7 @@ export const PLATFORMS = [
     libretro: 'Sega - Mega Drive - Genesis',
     wikipedia: 'Sega Genesis',
     coverAspect: 0.71,
+    boxHeight: 0.95,
   },
   {
     id: 'dreamcast',
@@ -263,6 +274,7 @@ export const PLATFORMS = [
     libretro: 'Sega - Dreamcast',
     wikipedia: 'Dreamcast',
     coverAspect: 1,
+    boxHeight: 0.66,
   },
 
   // ── Microsoft ─────────────────────────────────────────
@@ -283,6 +295,7 @@ export const PLATFORMS = [
     libretro: 'Microsoft - Xbox 360',
     wikipedia: 'Xbox 360',
     coverAspect: 0.71,
+    boxHeight: 1,
   },
 ]
 
