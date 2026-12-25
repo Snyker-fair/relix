@@ -446,8 +446,9 @@ where you usually sit. A photo of anything that looks wrong is enough.
 - [ ] **Y** in a console: *Sort library* and *Filter* show without going down.
 - [ ] Search for a single letter: the count is every result, **↓** goes through all of
       them, and the right stick opens the focused one's sheet.
-- [ ] **≡**: the sections are on the left and **LB / RB** move through them. *Scan
-      everything* (Library) and *Search all* (Covers) are the first row.
+- [ ] **≡**: the sections are on the left and **LB / RB** move through them; also **←**
+      and then **↑ ↓**, and **→** or **A** goes back to the rows. *Scan everything*
+      (Library) and *Search all* (Covers) are the first row.
 - [ ] **≡ → Your time**: weeks, this month and the last one, consoles and the games you
       play the most, all in view.
 - [ ] **≡ → Checkup → Welcome tour**: each step puts its piece on the shelf, and the edge

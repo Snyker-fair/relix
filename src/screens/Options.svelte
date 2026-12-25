@@ -1,5 +1,5 @@
 <script>
-  // Options: the sections (LB/RB) in a list on the left, each one in
+  // Options: the sections in a list on the left (LB/RB, or ← and then ↑ ↓), each one in
   // src/screens/options/. This screen holds that list, which row has the focus and the
   // rows that slide; the section on screen draws its rows and says what they do.
   import { untrack } from 'svelte'
@@ -81,8 +81,16 @@
   /** The ones to read: no rows and nothing to focus */
   const readOnly = $derived(section === 'time' || section === 'about')
   let index = $state(0)
+  /** Whether the controller is on the list of sections (← from the rows, → or A to go back) */
+  let onList = $state(false)
+  /** In the ones to read there's nowhere else to be */
+  const listFocused = $derived(onList || readOnly)
+  /** The row the section shows with the focus: none while it's on the list */
+  const shownIndex = $derived(listFocused ? -1 : index)
   /** The section on screen (none in the ones to read) */
   let current = $state(/** @type {Section | undefined} */ (undefined))
+  /** A section moves its own focus (a console being ordered, a check that went away) @param {number} next */
+  const setIndex = (next) => (index = next)
   const ROWS = $derived(readOnly ? [] : (current?.rows() ?? []))
   /** The diagnostic log viewer, on top of Checkup */
   let showLog = $state(false)
@@ -125,7 +133,13 @@
     { button: 'lb', also: 'rb', label: t('Secciones') },
     { button: 'b', label: t('Volver') },
   ])
-  const hints = $derived(readOnly || !current ? COMMON : current.hints(COMMON))
+  const hints = $derived(
+    readOnly || !current
+      ? COMMON
+      : onList
+        ? [{ button: /** @type {const} */ ('a'), label: t('Entrar') }, ...COMMON]
+        : current.hints(COMMON),
+  )
 
   /** @param {string} id */
   function openSection(id) {
@@ -142,17 +156,24 @@
     if (next >= 0 && next < SECTIONS.length) openSection(SECTIONS[next].id)
   }
 
-  /** @param {number} next */
+  /** To a row, also from the list @param {number} next */
   function move(next) {
-    if (next < 0 || next >= ROWS.length || next === index) return
+    if (next < 0 || next >= ROWS.length || (next === index && !onList)) return
+    onList = false
     index = next
     sound.move()
   }
 
   $effect(() =>
     pushHandler((action) => {
-      if (current?.handle?.(action)) return
-      if (action === 'up') move(index - 1)
+      if (!listFocused && current?.handle?.(action)) return
+      if (listFocused && (action === 'up' || action === 'down')) {
+        // from one to read to one with rows, it's still on the list
+        onList = true
+        switchSection(action === 'up' ? -1 : 1)
+      } else if (listFocused && (action === 'a' || action === 'right')) move(Math.min(index, ROWS.length - 1))
+      else if (action === 'left') !listFocused && ((onList = true), sound.move())
+      else if (action === 'up') move(index - 1)
       else if (action === 'down') move(index + 1)
       else if (action === 'lb') switchSection(-1)
       else if (action === 'rb') switchSection(1)
@@ -172,7 +193,12 @@
   <ul>
     {#each SECTIONS as s (s.id)}
       <li>
-        <button class="tab" class:active={s.id === section} onclick={() => openSection(s.id)}>
+        <button
+          class="tab"
+          class:active={s.id === section}
+          class:focused={s.id === section && listFocused}
+          onclick={() => ((onList = true), openSection(s.id))}
+        >
           <span class="icon">
             {#if s.icon}<ChannelIcon id={s.icon} color="currentColor" size={36} />{:else}<Logo size={31} wordmark={false} />{/if}
           </span>
@@ -205,13 +231,13 @@
       style:transform="translateY({-rowsScroll}px)"
     >
       {#if section === 'library'}
-        <LibrarySection bind:this={current} {index} onMove={move} {onToast} {onRenameFiles} {onGameInfo} />
+        <LibrarySection bind:this={current} index={shownIndex} onMove={move} {onToast} {onRenameFiles} {onGameInfo} />
       {:else if section === 'consoles'}
-        <ConsolesSection bind:this={current} bind:index onMove={move} {onToast} {onGuide} />
+        <ConsolesSection bind:this={current} bind:index={() => shownIndex, setIndex} onMove={move} {onToast} {onGuide} />
       {:else if section === 'check'}
         <CheckSection
           bind:this={current}
-          bind:index
+          bind:index={() => shownIndex, setIndex}
           onMove={move}
           {onToast}
           {onGuide}
@@ -219,9 +245,9 @@
           onLog={() => (showLog = true)}
         />
       {:else if section === 'covers'}
-        <CoversSection bind:this={current} {index} onMove={move} {onToast} {onPickCovers} />
+        <CoversSection bind:this={current} index={shownIndex} onMove={move} {onToast} {onPickCovers} />
       {:else}
-        <PreferencesSection bind:this={current} {index} onMove={move} />
+        <PreferencesSection bind:this={current} index={shownIndex} onMove={move} />
       {/if}
     </section>
   </div>
@@ -260,6 +286,8 @@
     letter-spacing: -0.02em;
   }
   ul {
+    display: grid;
+    gap: 4px;
     list-style: none;
     margin: 0 0 0 -14px;
     padding: 0;
@@ -269,7 +297,7 @@
     align-items: center;
     gap: 18px;
     width: 100%;
-    height: 64px;
+    height: 62px;
     padding: 0 20px 0 14px;
     border-radius: 18px;
     font-family: var(--font-display);
@@ -280,6 +308,7 @@
     text-align: left;
     transition:
       background-color 160ms ease,
+      box-shadow 200ms ease,
       color 160ms ease;
   }
   .icon {
@@ -292,6 +321,11 @@
   .tab.active {
     background: #ffffff;
     color: #23304a;
+  }
+  .tab.focused {
+    box-shadow:
+      0 0 0 5px var(--ring-gap),
+      0 0 0 11px var(--pop);
   }
   /* the gear's hole takes the color of what's behind it */
   .icon {

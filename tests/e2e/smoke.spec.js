@@ -152,6 +152,31 @@ test('Options › Consoles: the console being moved keeps its whole ring inside 
   expect(errors).toEqual([])
 })
 
+test('Options: ← goes to the list of sections, ↑ ↓ change it and → comes back to the rows', async ({ page }) => {
+  const errors = await open(page)
+  await home(page)
+  await press(page, 'm')
+  const row = page.locator('.rows .row.focused')
+  const tab = page.locator('.side .tab.focused')
+  await expect(row).toHaveCount(1)
+  await expect(tab).toHaveCount(0)
+  await press(page, 'ArrowLeft')
+  await expect(tab).toHaveText(/Biblioteca/)
+  await expect(row).toHaveCount(0)
+  await press(page, 'ArrowDown', 4)
+  await expect(tab).toHaveText(/Preferencias/)
+  await press(page, 'ArrowRight')
+  await expect(row).toContainText('Idioma')
+  await expect(tab).toHaveCount(0)
+  // The ones to read have no rows: the focus is on the list, and going up from there stays on it
+  await press(page, 'e', 2)
+  await expect(tab).toHaveText(/Acerca de/)
+  await press(page, 'ArrowUp', 2)
+  await expect(tab).toHaveText(/Preferencias/)
+  await expect(row).toHaveCount(0)
+  expect(errors).toEqual([])
+})
+
 test('Options › Your time and About fit above the button bar', async ({ page }) => {
   const now = Date.now()
   const errors = await open(page, {

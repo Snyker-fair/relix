@@ -88,6 +88,7 @@ export default {
   'Listo: todo en orden': 'Done: everything looks good',
   'Listo: {found}': 'Done: {found}',
   '{n} de {total} con portada': '{n} of {total} with a cover',
+  'Entrar': 'Enter',
   'Secciones': 'Sections',
   'Opciones': 'Options',
   'Relix guarda la lista de juegos de cada consola para abrir al instante. Escanea una consola cuando agregues o quites juegos de su carpeta: también busca sus portadas y su información.':

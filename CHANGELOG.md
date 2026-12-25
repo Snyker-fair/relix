@@ -20,8 +20,9 @@ Each version's section becomes the notes of its GitHub release.
 - **Your time has its own section** (*≡ › Your time*): your hours by week, this month
   and the last one, by console, and the six games you play the most. *About* keeps the
   version, the emulators and what's on your USB drive.
-- **Options, all in view:** the sections are a list on the left, and *Scan everything*
-  and *Search all* are the first thing in theirs.
+- **Options, all in view:** the sections are a list on the left (**LB** and **RB**, or
+  **←** and then **↑ ↓**), and *Scan everything* and *Search all* are the first thing in
+  theirs.
 - **The first scan puts each console on the shelf** as it finds its games, and each
   step of the welcome tour puts its piece on it.
 - **Coming back leaves you where you were:** after *Change cover…*, *Rename file…*,
