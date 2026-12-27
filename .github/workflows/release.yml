@@ -45,7 +45,7 @@ jobs:
     outputs:
       version: ${{ steps.version.outputs.version }}
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
 
       - name: Version
         id: version
@@ -70,7 +70,7 @@ jobs:
           $xml.Package.Identity.Version = $package
           $xml.Save($manifest)
 
-      - uses: actions/setup-node@v5
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: npm
@@ -175,7 +175,7 @@ jobs:
 
       - name: Test package (not released)
         if: env.PUBLISH != 'true'
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@v7
         with:
           # With the fourth number: the highest is the newest
           name: Relix_${{ env.PACKAGE_VERSION }}_test
@@ -185,7 +185,7 @@ jobs:
       # What the publish job uploads
       - name: Release files
         if: env.PUBLISH == 'true'
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@v7
         with:
           name: release
           path: ${{ runner.temp }}/release/
@@ -193,7 +193,7 @@ jobs:
           retention-days: 1
       - name: Release notes
         if: env.PUBLISH == 'true'
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@v7
         with:
           name: notes
           path: ${{ runner.temp }}/notes.md
@@ -207,11 +207,11 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/download-artifact@v6
+      - uses: actions/download-artifact@v8
         with:
           name: release
           path: release
-      - uses: actions/download-artifact@v6
+      - uses: actions/download-artifact@v8
         with:
           name: notes
           path: notes
