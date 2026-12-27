@@ -19,18 +19,18 @@
     "version": "node scripts/changelog-date.mjs"
   },
   "devDependencies": {
-    "@playwright/test": "1.56.0",
-    "@sveltejs/vite-plugin-svelte": "^7.3.0",
+    "@playwright/test": "1.66.1",
+    "@sveltejs/vite-plugin-svelte": "^7.4.0",
     "jsdom": "^29.1.1",
-    "svelte": "^5.57.0",
-    "svelte-check": "^4.7.7",
+    "svelte": "^5.63.0",
+    "svelte-check": "^4.8.2",
     "typescript": "^6.0.3",
-    "vite": "^8.3.0",
-    "vite-plugin-singlefile": "^2.3.3",
-    "vitest": "^5.0.4"
+    "vite": "^8.4.6",
+    "vite-plugin-singlefile": "^2.3.4",
+    "vitest": "^5.1.2"
   },
   "dependencies": {
-    "@fontsource/baloo-2": "^5.3.0",
-    "@fontsource/nunito": "^5.3.0"
+    "@fontsource/baloo-2": "^5.3.1",
+    "@fontsource/nunito": "^5.3.1"
   }
 }
