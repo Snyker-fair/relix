@@ -2,7 +2,7 @@
  * Your month in Relix, from the time played day by day (core/playDays.js): how
  * much you played, which game the most and how many you tried for the first
  * time. The first time Relix opens in a new month it says how the last one went,
- * and Options › About shows this month and the last one.
+ * and Options › Your time shows this month and the last one.
  */
 import { i18n, plural, t } from '../i18n/i18n.svelte.js'
 

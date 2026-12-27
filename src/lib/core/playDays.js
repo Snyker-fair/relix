@@ -1,5 +1,5 @@
 /**
- * The time played day by day, for the charts (the game sheet and Options › About).
+ * The time played day by day, for the charts (the game sheet and Options › Your time).
  * Until 1.3.0 Relix only kept each game's total (playtime), with no dates, so
  * these days start filling from then on. It's backed up on the USB drive with the
  * rest of your data, and only the last 26 weeks are kept.

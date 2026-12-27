@@ -94,7 +94,7 @@
     width: 700px;
     max-height: 960px;
     padding: 44px 48px 48px;
-    border-radius: 48px;
+    border-radius: 36px;
     background: var(--cloud);
     box-shadow: 0 40px 80px -40px rgb(var(--shadow) / 0.7);
     animation: pop 260ms var(--spring) both;
@@ -148,7 +148,7 @@
     margin: 10px 4px 22px;
     font-weight: 700;
     font-size: 22px;
-    color: var(--pop);
+    color: var(--bad);
   }
   .file h2 {
     font-size: 40px;

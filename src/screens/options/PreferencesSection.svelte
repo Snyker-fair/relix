@@ -41,13 +41,12 @@
     sound.select() // with the sounds just turned off, this one doesn't play
   }
 
-  /** Whether its value shows as "on" (pink) @param {string} id */
+  /** Whether its value shows as on (green): only what's turned on or off, not a choice @param {string} id */
   function isOn(id) {
     if (id === 'empty') return settings.showEmptyConsoles
     if (id === 'sounds') return settings.sounds
     if (id === 'screensaver') return settings.screensaverMinutes > 0
-    if (id === 'theme') return settings.theme !== 'light'
-    return id !== 'language'
+    return false
   }
 </script>
 
@@ -108,7 +107,7 @@
     </span>
     <span class="state">
       {#if focused}<PadButton name="a" size={30} />{/if}
-      <span class="value" class:on>
+      <span class="value" class:ok={on}>
         {#if id === 'language'}
           {settings.language === 'auto' ? t('Automático') : LANGUAGE_NAMES[settings.language]}
         {:else if id === 'theme'}

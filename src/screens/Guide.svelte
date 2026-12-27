@@ -1,25 +1,27 @@
 <script>
   /**
    * A console's guide: how to install its emulator, which files it needs, where
-   * the games go and how to test. At the top left, what Relix already knows
-   * (emulator installed, games found); at the bottom, where to download it on the PC.
+   * the games go and how to test. On its wall, some of its games (or the places
+   * waiting for them) and what Relix already knows (emulator installed, games found);
+   * at the bottom, where to download it on the PC.
    *
    *   ↑ ↓  go through the steps    LB / RB  another console    B  back
    */
   import { untrack } from 'svelte'
+  import { standBoxes } from '../lib/core/boxes.js'
   import { DEVSTORE_LABEL, guideSteps, richText } from '../lib/core/guides.js'
   import { getPlatform, PLATFORMS } from '../lib/core/platforms.js'
-  import ChannelIcon from '../lib/ui/ChannelIcon.svelte'
-  import Clock from '../lib/ui/Clock.svelte'
+  import CoverArt from '../lib/ui/CoverArt.svelte'
   import { emulators } from '../lib/ui/emulators.svelte.js'
   import { plural } from '../lib/ui/format.js'
   import HintBar from '../lib/ui/HintBar.svelte'
-  import { dispatch, pushHandler } from '../lib/ui/input.js'
+  import { pushHandler } from '../lib/ui/input.js'
   import { library } from '../lib/ui/library.svelte.js'
-  import Logo from '../lib/ui/Logo.svelte'
-  import PadButton from '../lib/ui/PadButton.svelte'
+  import PickerBar from '../lib/ui/PickerBar.svelte'
+  import { shelf } from '../lib/ui/shelf.svelte.js'
   import { sound } from '../lib/ui/sound.js'
-  import { t } from '../lib/i18n/i18n.svelte.js'
+  import WallColumn from '../lib/ui/WallColumn.svelte'
+  import { listJoin, t } from '../lib/i18n/i18n.svelte.js'
 
   /** @type {{ systemId: string, onBack: (systemId: string) => void }} */
   let { systemId, onBack } = $props()
@@ -34,6 +36,11 @@
   const others = $derived(platform.emulators.filter((e) => e.id !== emulator?.id))
   const installed = $derived(emulator ? emulators.isInstalled(emulator) : null)
   const games = $derived(library.gamesFor(currentId).length)
+  /** What stands on its board: its games or, without any, the places they'll take */
+  const standing = $derived(shelf.best(library.gamesFor(currentId), 3))
+  const sizes = $derived(
+    standBoxes(standing.length > 0 ? standing.map(() => platform) : [platform, platform, platform], { width: 528, height: 280, gap: 18, min: 2, max: 3 }),
+  )
   const folder = $derived(library.romFolderPath(currentId))
   const steps = $derived(guideSteps(platform, emulator, { folder, installed, games }))
 
@@ -42,7 +49,7 @@
     untrack(() => emulators.check())
   })
 
-  // Steps that slide: the focused one stays fully in view
+  // Steps that slide: the one being read stays fully in view
   let scroll = $state(0)
   /** @type {HTMLElement | undefined} */
   let list = $state()
@@ -96,95 +103,96 @@
   const stateOf = (done) => (done === true ? 'ok' : done === false ? 'missing' : 'info')
 </script>
 
-<header class="top">
-  <button class="back" onclick={() => dispatch('b')}>
-    <PadButton name="b" size={30} />
-    <Logo size={34} />
-  </button>
+<PickerBar
+  title={t('Guía de {console}', { console: platform.shortName })}
+  index={PLATFORMS.findIndex((p) => p.id === currentId)}
+  total={PLATFORMS.length}
+  many
+  previous={t('Consola anterior')}
+  next={t('Consola siguiente')}
+/>
 
-  <nav class="switcher" aria-label={t('Consola')}>
-    <button class="bumper" onclick={() => dispatch('lb')} aria-label={t('Consola anterior')}>
-      <PadButton name="lb" size={30} />
-    </button>
-    <span class="title" style:--c={platform.color} style:--ink-c={platform.ink}>
-      <span class="dot"><ChannelIcon id={platform.id} color={platform.ink} size={30} /></span>
-      {t('Guía de {console}', { console: platform.shortName })}
-    </span>
-    <button class="bumper" onclick={() => dispatch('rb')} aria-label={t('Consola siguiente')}>
-      <PadButton name="rb" size={30} />
-    </button>
-  </nav>
+<WallColumn
+  color={platform.color}
+  ink={platform.ink}
+  title={platform.name}
+  label={t('{maker}, {year}', { maker: platform.maker, year: platform.year })}
+>
+  {#snippet stand()}
+    {#key currentId}
+      <div class="stand">
+        {#each sizes as size, i (i)}
+          {#if standing[i]}
+            <div class="box" style:--i={i}>
+              <CoverArt game={standing[i]} {platform} width={size.w} height={size.h} thumb />
+            </div>
+          {:else}
+            <div class="box place" style:--i={i} style:width="{size.w}px" style:height="{size.h}px"></div>
+          {/if}
+        {/each}
+      </div>
+    {/key}
+  {/snippet}
 
-  <Clock />
-</header>
+  <p>
+    {#if emulator}
+      {t('Se abre con {emulator}', { emulator: emulator.name })}
+    {:else}
+      {t('Con Cemu, desde Dev Home')}
+    {/if}
+  </p>
+  {#if emulator && others.length > 0}
+    <p class="small">
+      {t('También: {emulators}. Se cambia en', { emulators: listJoin(others.map((e) => e.name)) })}
+      <strong>{t('≡ › Consolas')}</strong>.
+    </p>
+  {/if}
+
+  <ul class="checks">
+    <li>
+      <span class="mark {emulator ? stateOf(installed) : 'info'}" aria-hidden="true">{emulator && installed === true ? '✓' : emulator && installed === false ? '✗' : '?'}</span>
+      {#if !emulator}
+        {t('Relix aún no puede abrirlo')}
+      {:else if installed === true}
+        {t('Emulador instalado')}
+      {:else if installed === false}
+        {t('Emulador sin instalar')}
+      {:else}
+        {t('Se revisa en la Xbox')}
+      {/if}
+    </li>
+    <li>
+      <span class="mark {games > 0 ? 'ok' : 'missing'}" aria-hidden="true">{games > 0 ? '✓' : '✗'}</span>
+      {games > 0 ? t('{games} en el USB', { games: plural(games, 'juego', 'juegos') }) : t('Aún no hay juegos')}
+    </li>
+  </ul>
+
+  <p class="ask">
+    {t('Descárgalo en el PC desde')} <strong>{t(DEVSTORE_LABEL)}</strong>
+  </p>
+</WallColumn>
 
 {#key currentId}
-  <section class="intro" style:--tint={platform.color}>
-    <span class="badge" style:background={platform.color}>
-      <ChannelIcon id={platform.id} color={platform.ink} size={72} />
-    </span>
-    <h1 class:long={platform.name.length > 13}>{platform.name}</h1>
-    {#if emulator}
-      <p class="with">{t('Con')} <strong>{emulator.name}</strong></p>
-      {#if others.length > 0}
-        <p class="others">
-          {t('También: {emulators}. Se cambia en', { emulators: others.map((e) => e.name).join(' · ') })}
-          <strong>{t('≡ › Consolas')}</strong>.
-        </p>
-      {/if}
-    {:else}
-      <p class="with">{t('Con')} <strong>Cemu</strong>{t(', desde Dev Home')}</p>
-    {/if}
-
-    <ul class="checks">
-      <li class={emulator ? stateOf(installed) : 'info'}>
-        <span class="mark" aria-hidden="true">{emulator && installed === true ? '✓' : emulator && installed === false ? '✗' : '?'}</span>
-        {#if !emulator}
-          {t('Relix aún no puede abrirlo')}
-        {:else if installed === true}
-          {t('Emulador instalado')}
-        {:else if installed === false}
-          {t('Emulador sin instalar')}
-        {:else}
-          {t('Se revisa en la Xbox')}
-        {/if}
-      </li>
-      <li class={games > 0 ? 'ok' : 'missing'}>
-        <span class="mark" aria-hidden="true">{games > 0 ? '✓' : '✗'}</span>
-        {games > 0 ? t('{games} en el USB', { games: plural(games, 'juego', 'juegos') }) : t('Aún no hay juegos')}
-      </li>
-    </ul>
-
-    <div class="store">
-      <p>
-        {t('Descárgalo en el PC desde')}
-        <strong>{t(DEVSTORE_LABEL)}</strong>
-      </p>
-    </div>
-  </section>
-
   <div class="steps-window">
     <ol class="steps" bind:this={list} style:transform="translateY({-scroll}px)">
       {#each steps as step, i (step.id)}
         {@const state = stateOf(step.done)}
-        <li class="step focus-ring" class:focused={i === index}>
+        <li class="step" class:focused={i === index}>
           <span class="num {state}">{state === 'ok' ? '✓' : i + 1}</span>
           <div class="body">
             <h2>
               {step.title}
-              {#if state === 'ok'}<span class="chip ok">{t('Listo')}</span>{:else if state === 'missing'}<span
-                  class="chip missing">{t('Falta')}</span
+              {#if state === 'ok'}<small class="ok">{t('Listo')}</small>{:else if state === 'missing'}<small
+                  class="missing">{t('Falta')}</small
                 >{/if}
             </h2>
-            <ul>
-              {#each step.lines.filter(Boolean) as line, j (j)}
-                <li>
-                  {#each richText(line) as part, k (k)}
-                    {#if part.kind === 'bold'}<strong>{part.text}</strong>{:else if part.kind === 'code'}<code>{part.text}</code>{:else}{part.text}{/if}
-                  {/each}
-                </li>
-              {/each}
-            </ul>
+            {#each step.lines.filter(Boolean) as line, j (j)}
+              <p>
+                {#each richText(line) as part, k (k)}
+                  {#if part.kind === 'bold'}<strong>{part.text}</strong>{:else if part.kind === 'code'}<code>{part.text}</code>{:else}{part.text}{/if}
+                {/each}
+              </p>
+            {/each}
           </div>
         </li>
       {/each}
@@ -200,250 +208,169 @@
 />
 
 <style>
-  .top {
-    position: absolute;
-    top: 56px;
-    left: 112px;
-    right: 112px;
+  .stand {
     display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 32px;
+    align-items: flex-end;
+    gap: 18px;
   }
-  .back {
-    display: flex;
-    align-items: center;
-    gap: 14px;
-    padding: 10px 22px 10px 12px;
-    border-radius: 999px;
-    background: var(--cloud);
+  .box {
+    flex: none;
+    border-radius: 10px;
+    box-shadow: 10px 0 18px -10px rgb(0 0 0 / 0.35);
+    animation: drop 320ms calc(var(--i) * 40ms) var(--spring) both;
   }
-  .switcher {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    padding: 8px;
-    border-radius: 999px;
-    background: rgb(var(--glass) / 0.65);
+  .box.place {
+    border: 4px dashed color-mix(in oklab, var(--wall-ink) 45%, transparent);
+    border-bottom: 0;
+    border-radius: 12px 12px 0 0;
+    box-shadow: none;
   }
-  .bumper {
-    padding: 0 8px;
-  }
-  .title {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    padding: 6px 26px 6px 8px;
-    border-radius: 999px;
-    background: var(--c);
-    color: var(--ink-c);
-    font-family: var(--font-display);
-    font-weight: 700;
-    font-size: 26px;
-    white-space: nowrap;
-  }
-  .dot {
-    display: grid;
-    place-items: center;
-    width: 44px;
-    height: 44px;
-    border-radius: 50%;
-    background: rgb(255 255 255 / 0.35);
-  }
-
-  /* ── The console's panel ──────────────── */
-  .intro {
-    position: absolute;
-    left: 112px;
-    top: 170px;
-    width: 600px;
-    height: 790px;
-    padding: 40px 44px;
-    display: flex;
-    flex-direction: column;
-    border-radius: 48px;
-    background: var(--cloud);
-    box-shadow: 0 30px 60px -40px rgb(var(--shadow) / 0.5);
-  }
-  .badge {
-    display: grid;
-    place-items: center;
-    width: 120px;
-    height: 120px;
-    border-radius: 36px;
-    box-shadow: inset 0 -8px 0 rgb(0 0 0 / 0.1);
-  }
-  h1 {
-    margin: 26px 0 0;
-    font-family: var(--font-display);
-    font-weight: 800;
-    font-size: 60px;
-    line-height: 1;
-    letter-spacing: -0.02em;
-    white-space: nowrap;
-  }
-  h1.long {
-    font-size: 46px;
-  }
-  .with {
-    margin: 14px 0 0;
-    font-size: 24px;
-    color: var(--ink-soft);
-  }
-  .with strong,
-  .others strong {
-    color: var(--ink);
-  }
-  .others {
-    margin: 6px 0 0;
-    font-size: 22px;
-    line-height: 1.4;
-    color: var(--ink-soft);
+  @keyframes drop {
+    from {
+      opacity: 0;
+      transform: translateY(-26px);
+    }
   }
   .checks {
     list-style: none;
-    margin: 22px 0 0;
-    padding: 0;
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
+    margin: 20px 0 0;
+    padding: 6px 18px 6px 14px;
+    border-radius: 18px;
+    background: var(--cloud);
+    color: var(--ink);
   }
   .checks li {
     display: flex;
     align-items: center;
-    gap: 12px;
-    padding: 8px 18px 8px 8px;
-    border-radius: 999px;
+    gap: 14px;
+    padding: 8px 0;
     font-weight: 700;
-    font-size: 22px;
+    font-size: 25px;
+    line-height: 1.2;
   }
-  .checks .mark {
+  .checks li + li {
+    border-top: 2px solid var(--sky);
+  }
+  .mark {
     display: grid;
     place-items: center;
-    width: 32px;
-    height: 32px;
+    flex: none;
+    width: 36px;
+    height: 36px;
     border-radius: 50%;
-    background: var(--cloud);
-    font-weight: 800;
+    background: var(--sky);
+    color: var(--ink-soft);
+    font-size: 22px;
+    line-height: 1;
   }
-  .checks .ok {
+  .mark.ok {
     background: var(--ok-bg);
     color: var(--ok-ink);
   }
-  .checks .missing {
-    background: var(--pop-soft);
-    color: var(--ink);
+  .mark.missing {
+    background: var(--bad);
+    color: #ffffff;
   }
-  .checks .info {
-    background: var(--sky);
-    color: var(--ink-soft);
-  }
-  /* Where the emulator comes from: the address to type on the PC */
-  .store {
-    margin-top: auto;
-    padding-top: 20px;
-    border-top: 3px dashed var(--sky);
-  }
-  .store p {
-    margin: 0;
-    font-size: 22px;
-    line-height: 1.4;
-    color: var(--ink-soft);
-  }
-  .store strong {
+  .ask strong {
     display: block;
-    font-size: 22px;
-    color: var(--ink);
   }
 
-  /* ── Steps ───────────────────────────── */
-  /* The window goes from 142 to 970 px, like the Options rows */
+  /* ── Steps: flat, set apart by a line; the one being read is a card ── */
   .steps-window {
     position: absolute;
-    left: 760px;
-    right: 108px;
-    top: 142px;
-    bottom: 110px;
+    left: 720px;
+    right: 80px;
+    top: 134px;
+    bottom: 112px;
     overflow: hidden;
-    mask-image: linear-gradient(transparent, #000 12px, #000 calc(100% - 12px), transparent);
+    mask-image: linear-gradient(transparent, #000 14px, #000 calc(100% - 26px), transparent);
   }
   .steps {
     position: relative;
     list-style: none;
     margin: 0;
-    padding: 28px 16px;
+    padding: 20px 32px 32px;
     display: flex;
     flex-direction: column;
-    gap: 30px;
+    gap: 14px;
     transition: transform 260ms var(--spring);
   }
   .step {
+    position: relative;
     display: flex;
     gap: 22px;
-    padding: 26px 30px 28px 22px;
-    border-radius: 34px;
+    padding: 18px 28px 22px 14px;
+    border-radius: 24px;
+  }
+  .step + .step::before {
+    content: '';
+    position: absolute;
+    left: 98px;
+    right: 24px;
+    top: -8px;
+    height: 2px;
+    background: var(--sky-deep);
+  }
+  .step.focused {
     background: var(--cloud);
   }
-  /* the steps are wide: they don't move or grow, only the ring */
-  .step.focus-ring.focused {
-    transform: none;
+  .step.focused::before,
+  .step.focused + .step::before {
+    opacity: 0;
   }
   .num {
     flex: none;
     display: grid;
     place-items: center;
-    width: 56px;
-    height: 56px;
-    border-radius: 18px;
-    background: var(--sky);
+    width: 62px;
+    height: 62px;
+    border-radius: 19px;
+    background: var(--cloud);
     font-family: var(--font-display);
     font-weight: 800;
-    font-size: 28px;
-    padding-top: 2px;
+    font-size: 32px;
+    line-height: 1;
+    padding-top: 4px;
   }
-  .num.ok {
+  .step.focused .num {
+    background: var(--sky);
+  }
+  .step .num.ok {
     background: var(--ok-bg);
     color: var(--ok-ink);
   }
-  .num.missing {
-    background: var(--pop);
-    color: var(--on-color);
+  .step .num.missing {
+    background: var(--bad);
+    color: #ffffff;
   }
   .body {
     min-width: 0;
   }
   h2 {
     display: flex;
-    align-items: center;
-    gap: 14px;
-    margin: 8px 0 12px;
+    align-items: baseline;
+    gap: 16px;
+    margin: 12px 0 6px;
     font-family: var(--font-display);
-    font-weight: 800;
-    font-size: 32px;
-  }
-  .chip {
-    padding: 2px 14px 4px;
-    border-radius: 999px;
-    font-family: var(--font-body);
-    font-size: 20px;
     font-weight: 700;
+    font-size: 32px;
+    line-height: 1.15;
   }
-  .chip.ok {
-    background: var(--ok-bg);
+  h2 small {
+    font-family: var(--font-body);
+    font-weight: 700;
+    font-size: 23px;
+  }
+  h2 .ok {
     color: var(--ok-ink);
   }
-  .chip.missing {
-    background: var(--pop-soft);
-    color: var(--ink);
+  h2 .missing {
+    color: var(--bad);
   }
-  .body ul {
-    margin: 0;
-    padding: 0 0 0 24px;
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-    font-size: 22px;
-    line-height: 1.45;
+  .body p {
+    margin: 8px 0 0;
+    font-size: 25px;
+    line-height: 1.42;
     color: var(--ink-soft);
   }
   .body strong {
@@ -453,9 +380,12 @@
     font-family: var(--font-body);
     font-weight: 700;
     color: var(--ink);
-    background: var(--sky);
-    padding: 1px 10px;
-    border-radius: 10px;
+    background: var(--cloud);
+    padding: 0 10px 2px;
+    border-radius: 8px;
     overflow-wrap: anywhere;
+  }
+  .step.focused code {
+    background: var(--sky);
   }
 </style>

@@ -60,6 +60,24 @@ class Shelf {
     }
     return library.gamesFor(id)
   }
+
+  /**
+   * The games to stand on a console's wall: favorites first, then the ones with a
+   * cover, by how much you've played them.
+   * @param {import('./library.svelte.js').LibraryGame[]} games
+   * @param {number} count
+   */
+  best(games, count) {
+    const played = (/** @type {{ id: string }} */ g) => library.playtime[g.id]?.seconds ?? 0
+    return [...games]
+      .sort(
+        (a, b) =>
+          Number(library.isFavorite(b)) - Number(library.isFavorite(a)) ||
+          Number(Boolean(b.cover)) - Number(Boolean(a.cover)) ||
+          played(b) - played(a),
+      )
+      .slice(0, count)
+  }
 }
 
 export const shelf = new Shelf()

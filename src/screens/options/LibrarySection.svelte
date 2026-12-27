@@ -29,7 +29,8 @@
    */
   let { index, onMove, onToast, onRenameFiles, onGameInfo } = $props()
 
-  const ROWS = $derived([...shelf.consoles.map((p) => p.id), 'all', 'rename', 'info', 'hidden'])
+  // Scanning everything goes first: after copying games, it's what most people come for
+  const ROWS = $derived(['all', ...shelf.consoles.map((p) => p.id), 'rename', 'info', 'hidden'])
   const clock = ticking()
   /** true while "Scan everything" runs (the rows show which one it's on) */
   let scanningAll = $state(false)
@@ -43,6 +44,8 @@
   /** @param {Hint[]} common */
   export function hints(common) {
     const id = ROWS[index]
+    // Nothing hidden: nothing to show again
+    if (id === 'hidden' && library.hiddenCount() === 0) return common
     const a = id === 'hidden' ? t('Mostrar') : id === 'rename' ? t('Revisar') : id === 'info' ? t('Buscar') : t('Escanear')
     return [{ button: /** @type {const} */ ('a'), label: a }, ...common]
   }
@@ -136,7 +139,7 @@
   <button
     class="row focus-ring"
     class:focused
-    class:all={id === 'all'}
+    class:main={id === 'all'}
     style:--tint={platform?.color ?? 'var(--pop)'}
     onmouseenter={() => onMove(i)}
     onclick={() => (i === index ? activate() : onMove(i))}
@@ -186,7 +189,7 @@
         {#if focused}
           <PadButton name="a" size={30} /> {t('Revisar')}
         {:else if toRename > 0}
-          <span class="value on">{toRename}</span>
+          <span class="value todo">{toRename}</span>
         {/if}
       </span>
     {:else if id === 'info'}
@@ -210,7 +213,7 @@
         {:else if focused}
           <PadButton name="a" size={30} /> {t('Buscar')}
         {:else if withoutInfo > 0}
-          <span class="value on">{withoutInfo}</span>
+          <span class="value todo">{withoutInfo}</span>
         {/if}
       </span>
     {:else if id === 'hidden'}
@@ -230,7 +233,7 @@
         {#if focused && hiddenCount > 0}
           <PadButton name="a" size={30} /> {t('Mostrar de nuevo')}
         {:else if hiddenCount > 0}
-          <span class="value on">{hiddenCount}</span>
+          <span class="value todo">{hiddenCount}</span>
         {/if}
       </span>
     {:else}

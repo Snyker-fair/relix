@@ -2,43 +2,70 @@
  * Options' rows (src/screens/options/*Section.svelte): the list on the right that
  * slides, and what goes in each row. Shared by every section, so it's a plain
  * stylesheet and not each component's: everything hangs from .rows-window.
+ *
+ * The rows are flat, set apart by a line; only the focused one is a card, with the
+ * ring, so there's no doubt which one A works on.
  */
-/* ── Rows ────────────────────────────── */
-/* The focus ring (11 px) leaves at least 16 px free up to the next row */
-/* The rows' window goes from 142 to 970 px; the first row sits at 170
-   like the left panel. The rows have room around them for the focus
-   ring and slide when they don't fit; at the top and bottom they fade, so
-   a row halfway out doesn't look like a cut edge. */
+
+/* The window goes from 720 to 1840 px: the rows are aligned with the title (752) and
+   have room around them for the focus ring. They slide when they don't fit; at the top
+   and bottom they fade, so a row halfway out doesn't look like a cut edge. */
 .rows-window {
   position: absolute;
-  left: 760px;
-  right: 108px;
-  top: 142px;
-  bottom: 110px;
+  left: 720px;
+  right: 80px;
+  top: 134px;
+  bottom: 112px;
   overflow: hidden;
-  mask-image: linear-gradient(transparent, #000 12px, #000 calc(100% - 12px), transparent);
+  mask-image: linear-gradient(transparent, #000 14px, #000 calc(100% - 26px), transparent);
 }
 .rows-window .rows {
   position: relative;
   display: flex;
   flex-direction: column;
-  gap: 30px;
-  padding: 28px 16px;
+  gap: 14px;
+  padding: 20px 32px 32px;
   transition: transform 260ms var(--spring);
 }
 .rows-window .row {
+  position: relative;
   display: flex;
   align-items: center;
-  gap: 24px;
-  height: 108px;
-  padding: 0 30px 0 18px;
-  border-radius: 34px;
-  background: var(--cloud);
+  flex: none;
+  gap: 22px;
+  height: 80px;
+  padding: 0 24px 0 14px;
+  border-radius: 20px;
   text-align: left;
 }
-/* the rows are wide: they don't move or grow (they'd go past the edge), only the ring */
+.rows-window .row + .row::before {
+  content: '';
+  position: absolute;
+  left: 98px;
+  right: 24px;
+  top: -8px;
+  height: 2px;
+  background: var(--sky-deep);
+}
+.rows-window .row.focused::before,
+.rows-window .row.focused + .row::before,
+.rows-window .row.main + .row::before {
+  opacity: 0;
+}
+/* the rows are wide: they don't move or grow (they'd go past the edge), only the ring,
+   and without a shadow over the next one */
 .rows-window .row.focus-ring.focused {
+  background: var(--cloud);
   transform: none;
+  box-shadow:
+    0 0 0 5px var(--ring-gap),
+    0 0 0 11px var(--pop);
+  z-index: 1;
+}
+/* what's for everything (Scan everything, Search all) goes first, always as a card */
+.rows-window .row.main {
+  background: var(--cloud);
+  margin-bottom: 8px;
 }
 /* a console being moved (X in Consoles): lifted off the list with a shadow. No
    scale: a bigger row with its ring doesn't fit in the list's side margin and
@@ -48,48 +75,13 @@
     0 0 0 5px var(--ring-gap),
     0 0 0 11px var(--pop),
     0 18px 30px -14px rgb(var(--shadow) / 0.6);
-  z-index: 1;
-}
-.rows-window .row.all {
-  margin-top: 10px;
-}
-/* Library and Covers have seven rows: a bit shorter so they fit */
-.rows-window .rows.compact {
-  gap: 30px;
-}
-.rows-window .rows.compact .row {
-  height: 82px;
-}
-.rows-window .rows.compact .badge {
-  width: 68px;
-  height: 68px;
-  border-radius: 22px;
-}
-.rows-window .rows.compact .badge.refresh {
-  border-radius: 50%;
-}
-.rows-window .badge.pick {
-  background: var(--sun);
+  z-index: 2;
 }
 /* Checkup: the detail can take two lines, so the row grows */
-.rows-window .rows.review {
-  gap: 30px;
-}
 .rows-window .rows.review .row {
   height: auto;
-  min-height: 96px;
-  padding: 14px 30px 14px 18px;
-}
-.rows-window .rows.review .badge {
-  width: 68px;
-  height: 68px;
-  border-radius: 22px;
-}
-.rows-window .rows.review .badge.refresh {
-  border-radius: 50%;
-}
-.rows-window .rows.review .text strong {
-  font-size: 29px;
+  min-height: 86px;
+  padding: 12px 24px 12px 14px;
 }
 .rows-window .rows.review .text .explain {
   white-space: normal;
@@ -97,13 +89,35 @@
   -webkit-line-clamp: 2;
   line-clamp: 2;
   -webkit-box-orient: vertical;
-  line-height: 1.35;
-  font-size: 22px;
+  line-height: 1.32;
+}
+
+/* ── The icon on the left ── */
+.rows-window .badge {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 62px;
+  height: 62px;
+  border-radius: 19px;
+}
+.rows-window .badge.neutral {
+  background: var(--cloud);
+}
+.rows-window .row.focused .badge.neutral {
+  background: var(--sky);
+}
+.rows-window .badge.refresh {
+  border-radius: 50%;
+  background: var(--pop);
+}
+.rows-window .badge.pick {
+  background: var(--sun);
 }
 .rows-window .badge.mark {
   font-family: var(--font-display);
   font-weight: 800;
-  font-size: 40px;
+  font-size: 36px;
   line-height: 1;
   padding-top: 4px;
 }
@@ -116,94 +130,45 @@
   color: var(--ink);
 }
 .rows-window .badge.mark.error {
-  background: var(--pop);
-  color: var(--on-color);
+  background: var(--bad);
+  color: #ffffff;
 }
 .rows-window .badge.mark.update {
   background: var(--btn-x);
   color: #ffffff;
 }
 .rows-window .badge.mark.info {
-  background: var(--sky);
-  color: var(--ink-soft);
-  font-family: Georgia, serif;
-  font-style: italic;
-}
-.rows-window .text .count {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-}
-.rows-window .meter {
-  display: block;
-  flex: none;
-  width: 120px;
-  height: 10px;
-  border-radius: 999px;
-  background: var(--sky);
-  overflow: hidden;
-}
-.rows-window .meter i {
-  display: block;
-  height: 100%;
-  border-radius: 999px;
-}
-.rows-window .badge {
-  display: grid;
-  place-items: center;
-  flex: none;
-  width: 80px;
-  height: 80px;
-  border-radius: 26px;
-}
-.rows-window .badge.neutral {
-  background: var(--sky);
-}
-.rows-window .value {
-  padding: 6px 18px 8px;
-  border-radius: 999px;
-  background: var(--sky);
+  background: var(--cloud);
   color: var(--ink-soft);
 }
-.rows-window .value.on {
-  background: var(--pop);
-  color: var(--on-color);
+.rows-window .row.focused .badge.mark.info {
+  background: var(--sky);
 }
-.rows-window .value.missing {
-  background: var(--pop-soft);
-  color: var(--ink);
-}
-.rows-window .value.ok {
-  background: var(--ok-bg);
-  color: var(--ok-ink);
-}
-/* "PlayStation  12 games" in the Consoles row */
-.rows-window .text strong small {
-  margin-left: 12px;
-  font-family: var(--font-body);
-  font-size: 22px;
-  font-weight: 700;
-  color: var(--ink-soft);
-}
-.rows-window .badge.refresh {
-  background: var(--pop);
-  border-radius: 50%;
-}
+
+/* ── What it says ── */
 .rows-window .text {
   display: flex;
   flex-direction: column;
-  gap: 2px;
   min-width: 0;
   flex: 1;
 }
 .rows-window .text strong {
   font-family: var(--font-display);
   font-weight: 700;
-  font-size: 32px;
-  line-height: 1.1;
+  font-size: 30px;
+  line-height: 1.12;
+}
+/* "PlayStation  12 games" in the Consoles row */
+.rows-window .text strong small {
+  margin-left: 14px;
+  font-family: var(--font-body);
+  font-size: 23px;
+  font-weight: 700;
+  color: var(--ink-soft);
 }
 .rows-window .text span {
-  font-size: 22px;
+  font-size: 23px;
+  line-height: 1.3;
   color: var(--ink-soft);
   white-space: nowrap;
   overflow: hidden;
@@ -214,6 +179,27 @@
   font-weight: 700;
   color: var(--ink);
 }
+.rows-window .text .count {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+.rows-window .meter {
+  display: block;
+  flex: none;
+  width: 150px;
+  height: 10px;
+  border-radius: 999px;
+  background: var(--sky-deep);
+  overflow: hidden;
+}
+.rows-window .meter i {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+}
+
+/* ── How it is, on the right ── */
 .rows-window .state {
   display: flex;
   align-items: center;
@@ -225,6 +211,30 @@
 }
 .rows-window .row.focused .state {
   color: var(--ink);
+}
+/* a choice (a language, a region): plain. What's on or done: green. What's left to do: its count */
+.rows-window .value {
+  padding: 5px 18px 7px;
+  border-radius: 999px;
+  background: var(--cloud);
+  color: var(--ink);
+}
+.rows-window .row.focused .value {
+  background: var(--sky);
+}
+.rows-window .row .value.ok {
+  background: var(--ok-bg);
+  color: var(--ok-ink);
+}
+.rows-window .row .value.missing {
+  background: var(--pop-soft);
+  color: var(--ink);
+}
+.rows-window .row .value.todo {
+  min-width: 46px;
+  text-align: center;
+  background: var(--ink);
+  color: var(--cloud);
 }
 .rows-window .spinner {
   width: 28px;

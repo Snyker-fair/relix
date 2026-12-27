@@ -40,9 +40,9 @@
 
   /**
    * Screens. The ones that open "on top" remember where from, to go back with B.
-   * @typedef {{ name: 'home' }
+   * @typedef {{ name: 'home', gameId?: string }
    *   | { name: 'library', systemId: string, gameId?: string }
-   *   | { name: 'search', from: any }
+   *   | { name: 'search', from: any, gameId?: string }
    *   | { name: 'options', from: any, section?: string, row?: string }
    *   | { name: 'coverPicker', back: any, gameId?: string }
    *   | { name: 'renamer', back: any, gameId?: string }
@@ -50,6 +50,7 @@
    *   | { name: 'sheet', back: any, gameId: string, surprise?: { pool: string[], shown: string[] } }
    *   | { name: 'guide', systemId: string, back: any }
    *   | { name: 'welcome', step: number, row?: string, back: any, auto?: boolean }} Screen
+   *   home, library and search, gameId: the game focused on coming back (here())
    *   welcome.auto: it opened by itself the first time (not from Options)
    *   sheet.surprise: opened by "Surprise me": the games it picks from and the ones it already showed
    */
@@ -244,12 +245,41 @@
     markActivity()
   }
 
+  /** The game focused on the home screen (Continue playing), the library or the search; '' if it's not on one */
+  let focusedGame = ''
+
+  /**
+   * The screen you're on, to come back to it from what opens on top (Options, the
+   * search, a game's sheet, its cover…) with the same game focused, and not the first one.
+   * @returns {Screen}
+   */
+  function here() {
+    return screen.name === 'home' || screen.name === 'library' || screen.name === 'search'
+      ? { ...screen, gameId: focusedGame || undefined }
+      : screen
+  }
+
+  /**
+   * The way back once a game was renamed: its id is another one.
+   * @param {any} to @param {string} oldId @param {string} newId
+   * @returns {any}
+   */
+  function withNewId(to, oldId, newId) {
+    if (!to || typeof to !== 'object') return to
+    return {
+      ...to,
+      ...(to.gameId === oldId ? { gameId: newId } : {}),
+      ...(to.back ? { back: withNewId(to.back, oldId, newId) } : {}),
+      ...(to.from ? { from: withNewId(to.from, oldId, newId) } : {}),
+    }
+  }
+
   function openOptions() {
-    if (screen.name === 'home' || screen.name === 'library') screen = { name: 'options', from: screen }
+    if (screen.name === 'home' || screen.name === 'library') screen = { name: 'options', from: here() }
   }
 
   function openSearch() {
-    if (screen.name !== 'search') screen = { name: 'search', from: screen }
+    if (screen.name !== 'search') screen = { name: 'search', from: here() }
   }
 
   /**
@@ -285,40 +315,33 @@
 
   /** @param {any} game */
   function changeCover(game) {
-    screen = { name: 'coverPicker', back: screen, gameId: game.id }
+    screen = { name: 'coverPicker', back: here(), gameId: game.id }
   }
 
   /** @param {any} game */
   function renameFile(game) {
-    screen = { name: 'renamer', back: screen, gameId: game.id }
+    screen = { name: 'renamer', back: here(), gameId: game.id }
   }
 
   /** @param {any} game */
   function findInfo(game) {
-    screen = { name: 'info', back: screen, gameId: game.id }
+    screen = { name: 'info', back: here(), gameId: game.id }
   }
 
-  /**
-   * The game's full sheet. Coming back from it, the library has that game focused.
-   * @param {any} game
-   */
+  /** The game's full sheet @param {any} game */
   function openSheet(game) {
     menu = null
-    const back = screen.name === 'library' ? { ...screen, gameId: game.id } : screen
-    screen = { name: 'sheet', back, gameId: game.id }
+    screen = { name: 'sheet', back: here(), gameId: game.id }
   }
 
   /**
    * "Surprise me" (core/surprise.js): a random game that can be played, in its sheet.
    * From the home screen, among every console; from a library, among the games it shows.
    * @param {any[]} games
-   * @param {string} [focusedGameId]  the game focused in the library: coming back, it's still there
    */
-  function surprise(games, focusedGameId) {
+  function surprise(games) {
     const playable = games.filter((g) => emulators.forGame(g))
-    const pool = (playable.length > 0 ? playable : games).map((g) => g.id)
-    const back = screen.name === 'library' && focusedGameId ? { ...screen, gameId: focusedGameId } : screen
-    showSurprise(pool, [], back)
+    showSurprise((playable.length > 0 ? playable : games).map((g) => g.id), [], here())
   }
 
   /** The sheet's "Another": the next one, without repeating until all were shown */
@@ -358,7 +381,9 @@
     <Home
       {focusedId}
       {boot}
+      focusGameId={screen.gameId}
       onFocusChange={(id) => (focusedId = id)}
+      onFocusGame={(id) => (focusedGame = id)}
       onOpen={openLibrary}
       onLaunch={startGame}
       onOptions={openOptions}
@@ -379,10 +404,18 @@
       onGuide={openGuide}
       onSheet={openSheet}
       onSurprise={surprise}
+      onFocusGame={(id) => (focusedGame = id)}
     />
   {:else if screen.name === 'search'}
     {@const from = screen.from}
-    <Search onBack={() => (screen = from)} onLaunch={startGame} onMenu={(game) => openMenu(game)} />
+    <Search
+      focusGameId={screen.gameId}
+      onBack={() => (screen = from)}
+      onLaunch={startGame}
+      onMenu={(game) => openMenu(game)}
+      onSheet={openSheet}
+      onFocusGame={(id) => (focusedGame = id)}
+    />
   {:else if screen.name === 'options'}
     {@const from = screen.from}
     {@const options = screen}
@@ -426,8 +459,12 @@
       onToast={toasts.show}
     />
   {:else if screen.name === 'renamer'}
-    {@const back = screen.back}
-    <RenamePicker gameId={screen.gameId} onBack={() => (screen = back)} onToast={toasts.show} />
+    {@const { back, gameId } = screen}
+    <RenamePicker
+      {gameId}
+      onBack={(newId) => (screen = gameId && newId ? withNewId(back, gameId, newId) : back)}
+      onToast={toasts.show}
+    />
   {:else if screen.name === 'info'}
     {@const back = screen.back}
     <InfoPicker gameId={screen.gameId} onBack={() => (screen = back)} onToast={toasts.show} />

@@ -124,7 +124,6 @@
   <button
     class="row focus-ring"
     class:focused
-    class:all={id === 'recheck'}
     style:--tint={check ? STATE_TINTS[check.state] : 'var(--pop)'}
     onmouseenter={() => onMove(i)}
     onclick={() => (i === index ? activate() : onMove(i))}

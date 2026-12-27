@@ -29,7 +29,8 @@
     const withGames = shelf.consoles.filter((p) => library.gamesFor(p.id).length > 0)
     return withGames.length > 0 ? withGames : shelf.consoles
   })
-  const ROWS = $derived([...coverPlatforms.map((p) => p.id), 'all', 'choose'])
+  // What's for every console goes first
+  const ROWS = $derived(['all', 'choose', ...coverPlatforms.map((p) => p.id)])
   /** true while "Search all" runs */
   const searchingAll = $derived(covers.all !== null)
   const coverBusy = $derived(covers.busy !== null || searchingAll)
@@ -41,6 +42,7 @@
 
   /** @param {Hint[]} common */
   export function hints(common) {
+    if (ROWS[index] === 'choose' && covers.pending.length === 0) return common
     return [{ button: /** @type {const} */ ('a'), label: ROWS[index] === 'choose' ? t('Elegir') : t('Buscar') }, ...common]
   }
 
@@ -90,7 +92,7 @@
   <button
     class="row focus-ring"
     class:focused
-    class:all={id === 'all'}
+    class:main={id === 'all'}
     style:--tint={platform?.color ?? (id === 'choose' ? 'var(--glint)' : 'var(--pop)')}
     onmouseenter={() => onMove(i)}
     onclick={() => (i === index ? activate() : onMove(i))}
@@ -120,7 +122,7 @@
         {:else if focused && !coverBusy}
           <PadButton name="a" size={30} /> {t('Buscar')}
         {:else if meta.full}
-          <span class="value on">{t('Completa')}</span>
+          <span class="value ok">{t('Completa')}</span>
         {:else if covers.results[id]}
           {timeAgo(covers.results[id].at, clock.now)}
         {:else}
@@ -158,10 +160,10 @@
         </span>
       </span>
       <span class="state">
-        {#if focused}
+        {#if focused && covers.pending.length > 0}
           <PadButton name="a" size={30} /> {t('Elegir')}
         {:else if covers.pending.length > 0}
-          <span class="value on">{covers.pending.length}</span>
+          <span class="value todo">{covers.pending.length}</span>
         {/if}
       </span>
     {/if}
