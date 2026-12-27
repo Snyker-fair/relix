@@ -4,7 +4,8 @@
  */
 import { mode } from '../core/bridge.js'
 import { monthText } from '../core/monthly.js'
-import { startNoticesFor, systemNotice } from '../core/notices.js'
+import { gamelistNotice, startNoticesFor, systemNotice } from '../core/notices.js'
+import { getPlatform } from '../core/platforms.js'
 import { NEWS } from '../core/updates.js'
 import { VERSION } from '../core/version.js'
 import { t } from '../i18n/i18n.svelte.js'
@@ -31,19 +32,30 @@ export function startSummary() {
   ].join(' · ')
 }
 
+let warnedGamelists = false
 let warnedSystem = false
 
 /**
  * After the checkup, one notice after another (App.svelte doesn't call it during the
- * welcome tour, which already shows the checkup), two at most: what's left to fix,
- * once per session; how last month went, the first time in a new one; what's new
+ * welcome tour, which already shows the checkup), two at most: the consoles whose
+ * ES-DE data couldn't be read and what's left to fix, once per session each; how last month went, the first time in a new one; what's new
  * in this version, once; and a new version, once per version. What doesn't fit
  * waits for the next time Relix opens.
  */
 export function showStartNotices() {
   const system = warnedSystem ? null : systemNotice(systemStatus.summary.errors, systemStatus.appType)
+  const gamelists = warnedGamelists
+    ? null
+    : gamelistNotice(Object.keys(library.gamelistErrors).map((id) => getPlatform(id)?.shortName ?? id))
   toasts.queue(
     startNoticesFor([
+      {
+        size: gamelists ? 1 : 0,
+        take: () => {
+          warnedGamelists = true
+          return gamelists ? [gamelists] : []
+        },
+      },
       {
         size: system ? 1 : 0,
         take: () => {

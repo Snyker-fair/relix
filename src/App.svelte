@@ -162,6 +162,14 @@
     untrack(() => library.status === 'ready' && library.reloadDemoGamelists())
   })
 
+  // A console's gamelist.xml that can't be read is logged; the notice goes with the
+  // ones when Relix opens (lib/ui/startup.js)
+  $effect(() => {
+    const errors = Object.values(library.gamelistErrors)
+    if (library.status !== 'ready') return
+    untrack(() => errors.forEach((error) => diagnostics.log('error', error)))
+  })
+
   // No USB drive (or no roms folder): what the loading screen said is logged
   $effect(() => {
     if (library.status === 'error') untrack(() => diagnostics.log('usb', library.error))
@@ -463,7 +471,7 @@
       uri={launching.uri}
       emulatorName={launching.emulatorName}
       note={launching.note}
-      onClose={() => launcher.back()}
+      onClose={() => launcher.close()}
     />
   {/if}
 

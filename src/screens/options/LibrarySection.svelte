@@ -51,7 +51,7 @@
   function rowMeta(id) {
     const scan = library.scans[id]
     const count = plural(library.gamesFor(id).length, 'juego', 'juegos')
-    return { count, where: library.romFolderPath(id), when: scan ? timeAgo(scan.scannedAt, clock.now) : t('sin escanear') }
+    return { count, truncated: scan?.truncated === true, where: library.romFolderPath(id), when: scan ? timeAgo(scan.scannedAt, clock.now) : t('sin escanear') }
   }
 
   /** @param {string} id */
@@ -148,7 +148,11 @@
       </span>
       <span class="text">
         <strong>{platform.name}</strong>
-        <span>{t('{games} en', { games: meta.count })} <code>{meta.where}</code></span>
+        {#if meta.truncated}
+          <span>{t('Hay demasiados archivos: Relix muestra {games} y faltan otros', { games: meta.count })}</span>
+        {:else}
+          <span>{t('{games} en', { games: meta.count })} <code>{meta.where}</code></span>
+        {/if}
       </span>
       <span class="state">
         {#if scanning}

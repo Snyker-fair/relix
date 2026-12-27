@@ -14,6 +14,12 @@
 # same package as a test, without releasing it: it stays as a workflow artifact.
 # Without the secrets, that test package comes out unsigned.
 #
+# A pull request that changes the shell builds it too, to know it compiles before
+# merging it. It never gets the certificate: that package is always unsigned.
+#
+# Two jobs: "package" builds and signs, and can only read the repository; "publish"
+# can write in it, and only uploads what the other one made.
+#
 # The package's fourth number is this workflow's run number (1.5.0 -> 1.5.0.142):
 # every package is newer than the one before, so a test, or a release redone with
 # the same tag, installs over what the Xbox has without uninstalling it.
@@ -24,20 +30,25 @@ on:
     tags: ['v[0-9]+.[0-9]+.[0-9]+']
     branches: [main, next]
     paths: ['shell/**', '.github/workflows/release.yml']
+  pull_request:
+    paths: ['shell/**', '.github/workflows/release.yml']
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   package:
     # windows-2022 has Visual Studio 2022 with the UWP workload, .NET Native
     # and the 10.0.26100 SDK the project asks for
     runs-on: windows-2022
+    outputs:
+      version: ${{ steps.version.outputs.version }}
     steps:
       - uses: actions/checkout@v5
 
       - name: Version
+        id: version
         shell: pwsh
         run: |
           $version = (Get-Content package.json -Raw | ConvertFrom-Json).version
@@ -47,6 +58,7 @@ jobs:
             "PUBLISH=true" | Out-File $env:GITHUB_ENV -Append -Encoding utf8
           }
           "VERSION=$version" | Out-File $env:GITHUB_ENV -Append -Encoding utf8
+          "version=$version" | Out-File $env:GITHUB_OUTPUT -Append -Encoding utf8
           # The UWP package uses four numbers (each up to 65535): 1.0.0 -> 1.0.0.<run>
           $run = [int]$env:GITHUB_RUN_NUMBER
           if ($run -gt 65535) { throw "Run $run doesn't fit in the package's fourth number" }
@@ -70,8 +82,8 @@ jobs:
       - name: Certificate
         shell: pwsh
         env:
-          RELIX_CERT: ${{ secrets.RELIX_CERT }}
-          RELIX_CERT_PASSWORD: ${{ secrets.RELIX_CERT_PASSWORD }}
+          RELIX_CERT: ${{ github.event_name != 'pull_request' && secrets.RELIX_CERT || '' }}
+          RELIX_CERT_PASSWORD: ${{ github.event_name != 'pull_request' && secrets.RELIX_CERT_PASSWORD || '' }}
         run: |
           New-Item -ItemType Directory "$env:RUNNER_TEMP\release" | Out-Null
           if (-not $env:RELIX_CERT) {
@@ -92,7 +104,7 @@ jobs:
       - name: Xbox package
         shell: pwsh
         env:
-          RELIX_CERT_PASSWORD: ${{ secrets.RELIX_CERT_PASSWORD }}
+          RELIX_CERT_PASSWORD: ${{ github.event_name != 'pull_request' && secrets.RELIX_CERT_PASSWORD || '' }}
         run: |
           $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
           $vs = & $vswhere -latest -property catalog_productDisplayVersion
@@ -170,13 +182,46 @@ jobs:
           path: ${{ runner.temp }}/release/
           retention-days: 14
 
-      - if: env.PUBLISH == 'true'
-        uses: softprops/action-gh-release@v3
+      # What the publish job uploads
+      - name: Release files
+        if: env.PUBLISH == 'true'
+        uses: actions/upload-artifact@v6
         with:
-          name: Relix ${{ env.VERSION }}
-          body_path: ${{ runner.temp }}/notes.md
-          files: ${{ runner.temp }}/release/*
-          # It stays a draft: it's tested on the Xbox and published by hand
-          # (Releases › Edit › Publish release). Until then nobody sees it
-          # and Xboxes don't announce the new version.
-          draft: true
+          name: release
+          path: ${{ runner.temp }}/release/
+          if-no-files-found: error
+          retention-days: 1
+      - name: Release notes
+        if: env.PUBLISH == 'true'
+        uses: actions/upload-artifact@v6
+        with:
+          name: notes
+          path: ${{ runner.temp }}/notes.md
+          if-no-files-found: error
+          retention-days: 1
+
+  publish:
+    needs: package
+    if: github.ref_type == 'tag'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v6
+        with:
+          name: release
+          path: release
+      - uses: actions/download-artifact@v6
+        with:
+          name: notes
+          path: notes
+      # It stays a draft: it's tested on the Xbox and published by hand
+      # (Releases › Edit › Publish release). Until then nobody sees it
+      # and Xboxes don't announce the new version.
+      # gh comes with the runner: no third-party action has access to the repository
+      - name: Draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+          VERSION: ${{ needs.package.outputs.version }}
+        run: gh release create "$TAG" release/* --repo "$GITHUB_REPOSITORY" --verify-tag --draft --title "Relix $VERSION" --notes-file notes/notes.md

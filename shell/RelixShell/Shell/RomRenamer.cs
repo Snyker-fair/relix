@@ -1,11 +1,10 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
-using System.Net;
-using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 using Windows.Data.Json;
 using Windows.Storage;
+using static RelixShell.RenameRules;
 
 namespace RelixShell
 {
@@ -25,19 +24,6 @@ namespace RelixShell
     /// </summary>
     internal static class RomRenamer
     {
-        /// <summary>Saves RetroArch can keep next to the game ("Write saves to content directory").</summary>
-        private static readonly Regex SaveSuffix = new Regex(
-            @"^\.(srm|sav|rtc|eep|sra|fla|mpk|mcd|mcr|ldci|state(\d+|\.auto)?)(\.png)?$", RegexOptions.IgnoreCase);
-
-        private static readonly Regex PathElement = new Regex("<path>([^<]*)</path>");
-
-        private sealed class Rename
-        {
-            public string From;
-            public string To;
-            public bool Folder;
-        }
-
         /// <summary>
         /// { system, folder, files: [{ from, to }], media: [{ from, to, folder }],
         ///   gamelist: [{ from, to, folder }], saves: [{ from, to }] }
@@ -231,8 +217,8 @@ namespace RelixShell
 
         /// <summary>
         /// The &lt;path&gt; entries of ES-DE\gamelists\&lt;system&gt;\gamelist.xml, changed in the text
-        /// itself (the rest of the file stays exactly as it was) and saved through a
-        /// temporary file, so it's never left half-written.
+        /// itself (the rest of the file stays exactly as it was) and saved like Find info
+        /// does: with the original kept the first time, and never left half-written.
         /// </summary>
         private static async Task<int> RenameInGamelistAsync(LibraryPaths paths, string system, List<Rename> renames, bool dryRun)
         {
@@ -243,41 +229,14 @@ namespace RelixShell
             }
 
             string text = await FileIO.ReadTextAsync(file);
-            int count = 0;
-            string updated = PathElement.Replace(text, match =>
-            {
-                string raw = WebUtility.HtmlDecode(match.Groups[1].Value);
-                string relative = raw.Replace('\\', '/');
-                bool dotted = relative.StartsWith("./", StringComparison.Ordinal);
-                if (dotted) relative = relative.Substring(2);
-
-                foreach (Rename r in renames)
-                {
-                    bool same = string.Equals(relative, r.From, StringComparison.OrdinalIgnoreCase);
-                    bool inside = r.Folder && relative.StartsWith(r.From + "/", StringComparison.OrdinalIgnoreCase);
-                    if (same || inside)
-                    {
-                        count++;
-                        string renamed = r.To + relative.Substring(r.From.Length);
-                        return "<path>" + (dotted ? "./" : "") + EscapeXml(renamed) + "</path>";
-                    }
-                }
-                return match.Value;
-            });
-
+            int count;
+            string updated = RenameInGamelist(text, renames, out count);
             if (dryRun || count == 0)
             {
                 return count;
             }
-            StorageFile temp = await folder.CreateFileAsync("gamelist.xml.tmp", CreationCollisionOption.ReplaceExisting);
-            await FileIO.WriteTextAsync(temp, updated);
-            await temp.RenameAsync("gamelist.xml", NameCollisionOption.ReplaceExisting);
+            await GamelistWriter.ReplaceAsync(folder, updated);
             return count;
-        }
-
-        private static string EscapeXml(string text)
-        {
-            return text.Replace("&", "&amp;").Replace("<", "&lt;").Replace(">", "&gt;");
         }
 
         // ── RetroArch's saves ───────────────────────────────────────────────
@@ -340,7 +299,7 @@ namespace RelixShell
                     continue;
                 }
                 string suffix = file.Name.Substring(save.From.Length);
-                if (!anySuffix && !SaveSuffix.IsMatch(suffix))
+                if (!anySuffix && !IsSaveSuffix(suffix))
                 {
                     continue;
                 }
@@ -378,19 +337,6 @@ namespace RelixShell
             return list;
         }
 
-        /// <summary>A path that tries to leave its folder ("..") or names a drive is never used.</summary>
-        private static bool IsUnsafe(string path)
-        {
-            foreach (string part in path.Split('/'))
-            {
-                if (part == ".." || part == "." || part.Length == 0 || part.Contains(":"))
-                {
-                    return true;
-                }
-            }
-            return false;
-        }
-
         /// <summary>
         /// Renames a file or folder. A case-only change ("okami" -> "Okami") goes
         /// through a temporary name: Windows sees both names as the same one.
@@ -401,39 +347,28 @@ namespace RelixShell
             {
                 return;
             }
-            if (string.Equals(item.Name, newName, StringComparison.OrdinalIgnoreCase))
+            string oldName = item.Name;
+            bool caseOnly = SameName(oldName, newName);
+            if (caseOnly)
             {
                 await item.RenameAsync(newName + ".relix-tmp", NameCollisionOption.FailIfExists);
             }
-            await item.RenameAsync(newName, NameCollisionOption.FailIfExists);
+            try
+            {
+                await item.RenameAsync(newName, NameCollisionOption.FailIfExists);
+            }
+            catch (Exception) when (caseOnly)
+            {
+                // It can't stay with the temporary name: Relix wouldn't see the game
+                await item.RenameAsync(oldName, NameCollisionOption.FailIfExists);
+                throw;
+            }
         }
 
         private static async Task<IStorageItem> TryGetItemAsync(string path)
         {
             StorageFolder parent = await LibraryReader.TryGetFolderAsync(Path.GetDirectoryName(path));
             return parent == null ? null : await parent.TryGetItemAsync(Path.GetFileName(path));
-        }
-
-        private static bool SameName(string a, string b)
-        {
-            return string.Equals(a, b, StringComparison.OrdinalIgnoreCase);
-        }
-
-        private static string ToWindows(string path)
-        {
-            return path.Replace('/', '\\');
-        }
-
-        private static string LastPart(string path)
-        {
-            int slash = path.LastIndexOf('/');
-            return slash >= 0 ? path.Substring(slash + 1) : path;
-        }
-
-        private static string ParentOf(string path)
-        {
-            int slash = path.LastIndexOf('/');
-            return slash >= 0 ? path.Substring(0, slash) : "";
         }
     }
 }

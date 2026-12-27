@@ -2,6 +2,28 @@
 
 Each version's section becomes the notes of its GitHub release.
 
+## [1.5.1] - unreleased
+
+- **Libraries that wouldn't open:** if you chose an alternative emulator for a whole
+  console in ES-DE, or one of its `gamelist.xml` was damaged, Relix showed no games
+  at all. Now it reads ES-DE's file as it is and, if one really can't be read, only
+  that console shows its games by their file names, and a notice says which one.
+- **The time played always counts:** pressing A twice when opening a game opened it
+  without counting its time. Now only **B** goes back from *Opening…*, and while
+  the game is getting ready it really cancels it.
+- **Consoles with lots of files:** only the games count toward the limit of 5,000
+  files per console, not their music tracks (`.bin`), so no games are left out (scan
+  that console again to see them). If one still goes over it, *≡ › Library* says so.
+- **Nothing half-written:** collections, covers and thumbnails are saved the way your
+  data already was, so unplugging the USB drive halfway leaves them as they were.
+- **Your ES-DE original, always kept:** renaming a game also leaves
+  `gamelist.xml.relix-backup` the first time. And if a name that only changes its
+  capitals can't be finished, the file gets its old name back.
+- **If the Xbox runs out of room for Relix's own storage**, your data comes first, and
+  what goes to the USB drive is always the latest.
+- **If the interface crashes**, Relix also recovers when the whole browser went down,
+  and after three times in a minute it stops and says what to do instead of trying forever.
+
 ## [1.5.0] - 2026-11-15
 
 - **Back to it?:** a game you gave 2 hours or more and haven't touched in a

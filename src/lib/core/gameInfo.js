@@ -673,6 +673,8 @@ const EMPTY_GAMELIST = '<?xml version="1.0"?>\n<gameList>\n</gameList>\n'
  */
 export function mergeGameInfo(xml, entries) {
   let text = xml && xml.trim() ? xml : EMPTY_GAMELIST
+  // A list without games can come as <gameList />: it's opened to add them
+  text = text.replace(/<gameList(\s[^>]*?)?\s*\/>/, (_, attributes = '') => `<gameList${attributes}>\n</gameList>`)
   const closing = text.lastIndexOf('</gameList>')
   if (closing < 0) throw new Error('gamelist.xml has no </gameList>')
 

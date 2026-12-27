@@ -13,11 +13,26 @@
         doesn't show the "mouse mode" cursor or hand the controller to the web page.
         GamepadInput reads the controller and passes it to the interface as messages.
     -->
-    <Grid>
+    <Grid x:Name="Root">
         <muxc:WebView2
             x:Name="Web"
             IsTabStop="False"
             RequiresPointer="Never"
             GotFocus="OnWebGotFocus" />
+
+        <!-- Only if the interface can't be shown (see ShowProblem) -->
+        <Border
+            x:Name="Problem"
+            Visibility="Collapsed"
+            Background="#FF0F1524"
+            Padding="160">
+            <TextBlock
+                x:Name="ProblemText"
+                VerticalAlignment="Center"
+                HorizontalAlignment="Center"
+                Foreground="White"
+                FontSize="36"
+                TextWrapping="Wrap" />
+        </Border>
     </Grid>
 </Page>

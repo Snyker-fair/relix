@@ -182,10 +182,12 @@ Certificates › Relix). If you ever create another one, use the same publisher
 
 | Workflow | When | What it does |
 |---|---|---|
-| [`ci.yml`](../.github/workflows/ci.yml) | Every change on `main` and `next`, and every pull request | Types (`npm run check`), tests, translations, both interface builds and, in a second job, the smoke tests in Chromium (`npm run e2e`) |
+| [`ci.yml`](../.github/workflows/ci.yml) | Every change on `main` and `next`, and every pull request | Types (`npm run check`), tests, translations, both interface builds and, in other jobs, the smoke tests in Chromium (`npm run e2e`) and the shell's logic tests (`dotnet test shell/RelixShell.Tests`) |
 | [`pages.yml`](../.github/workflows/pages.yml) | Every change on `main` | Deploys the demo to `snyker-fair.github.io/relix` |
 | [`release.yml`](../.github/workflows/release.yml) | Every `vX.Y.Z` tag | Builds the shell on Windows, signs the package and creates the release as a draft |
 | [`release.yml`](../.github/workflows/release.yml) | Every change in `shell/` on `main` or `next` | The same, as a test and without releasing: the package stays in the run (**Artifacts**) for 14 days |
+| [`release.yml`](../.github/workflows/release.yml) | Every pull request that changes `shell/` | The same test package, always unsigned: it's to know the C# compiles before merging it |
+| [`dependabot.yml`](../.github/dependabot.yml) | Every Monday | A pull request with the dependencies' new versions |
 
 ## The README's screenshots
 

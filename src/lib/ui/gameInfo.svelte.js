@@ -23,6 +23,7 @@ import {
   politeGetJson,
   withDescriptions,
 } from '../core/gameInfo.js'
+import { parseGamelist } from '../core/esde.js'
 import { getPlatform, PLATFORMS } from '../core/platforms.js'
 import { i18n, t } from '../i18n/i18n.svelte.js'
 import { diagnostics } from './diagnostics.svelte.js'
@@ -171,6 +172,8 @@ class GameInfo {
     const current = await readGamelist(systemId)
     const { xml, changed } = mergeGameInfo(current, entries)
     if (changed === 0) return 0
+    // A damaged gamelist can't be read back: it throws here, before writing over it
+    parseGamelist(xml, systemId)
     await writeGamelist(systemId, xml)
     library.applyGamelist(systemId, xml)
     return changed

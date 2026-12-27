@@ -268,7 +268,7 @@ match, or if a guide, a checkup item or a notice is left untranslated.
 | What | Where |
 |---|---|
 | Games | `E:\roms\<console>\` (ES-DE names: `psx`, `ps2`, `psp`, `snes`, `n64`, `gba`, `gc`, `wiiu`, `n3ds`, `megadrive`, `dreamcast`, `xbox360`; also `ps1`, `genesis`, `3ds`, `dc`…) |
-| Gamelists | `E:\ES-DE\gamelists\<console>\gamelist.xml` (the first time Relix adds game info, the original stays as `gamelist.xml.relix-backup`) |
+| Gamelists | `E:\ES-DE\gamelists\<console>\gamelist.xml` (the first time Relix adds game info or renames a game, the original stays as `gamelist.xml.relix-backup`) |
 | Covers | `E:\ES-DE\downloaded_media\<console>\covers\` (ES-DE's and the ones Relix downloads) |
 | Backgrounds and logos | `…\fanart\`, `…\screenshots\`, `…\marquees\` (from ES-DE) |
 | Collections | `E:\ES-DE\collections\custom-<Name>.cfg` (ES-DE sees them too) |

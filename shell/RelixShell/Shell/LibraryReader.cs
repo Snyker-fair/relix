@@ -37,10 +37,11 @@ namespace RelixShell
     /// <summary>What was found in roms\&lt;console&gt;\.</summary>
     internal sealed class RomFolder
     {
-        public RomFolder(string folder, List<string> files)
+        public RomFolder(string folder, List<string> files, bool truncated)
         {
             Folder = folder;
             Files = files;
+            Truncated = truncated;
         }
 
         /// <summary>The folder's real name (e.g. "ps1" even though the console is psx).</summary>
@@ -48,15 +49,15 @@ namespace RelixShell
 
         /// <summary>Relative paths with "/", e.g. "Final Fantasy VII/FF7.m3u".</summary>
         public List<string> Files { get; }
+
+        /// <summary>There were more files than Relix lists: some games are missing.</summary>
+        public bool Truncated { get; }
     }
 
     internal static class LibraryReader
     {
         /// <summary>How many subfolders deep it looks (Wii U uses Game\code\game.rpx).</summary>
         private const int MaxDepth = 3;
-
-        /// <summary>A safety cap per console.</summary>
-        private const int MaxFiles = 5000;
 
         /// <summary>
         /// Folders that never have games and can have thousands of files
@@ -106,9 +107,11 @@ namespace RelixShell
         /// <summary>
         /// Lists the files in a console's folder inside roms.
         /// It tries the names in order (psx, ps1, playstation...) and uses the first one that exists.
+        /// Only the files with those extensions (empty: every file, for an interface that doesn't say).
         /// It returns null if the console has no folder.
         /// </summary>
-        public static async Task<RomFolder> ScanRomsAsync(LibraryPaths paths, IEnumerable<string> folderNames)
+        public static async Task<RomFolder> ScanRomsAsync(
+            LibraryPaths paths, IEnumerable<string> folderNames, IEnumerable<string> extensions)
         {
             foreach (string name in folderNames)
             {
@@ -118,15 +121,15 @@ namespace RelixShell
                     continue;
                 }
 
-                var files = new List<string>();
+                var files = new FileList(extensions);
                 await CollectFilesAsync(folder, "", 0, files);
-                return new RomFolder(folder.Name, files);
+                return new RomFolder(folder.Name, files.Files, files.Truncated);
             }
             return null;
         }
 
         /// <summary>Lists the files in a folder and its subfolders (relative paths with "/").</summary>
-        internal static async Task CollectFilesAsync(StorageFolder folder, string prefix, int depth, List<string> files)
+        internal static async Task CollectFilesAsync(StorageFolder folder, string prefix, int depth, FileList files)
         {
             IReadOnlyList<IStorageItem> items;
             try
@@ -140,7 +143,7 @@ namespace RelixShell
 
             foreach (IStorageItem item in items)
             {
-                if (files.Count >= MaxFiles)
+                if (files.Truncated)
                 {
                     return;
                 }

@@ -20,6 +20,19 @@ export function systemNotice(errors, appType) {
     : t('Relix encontró {found}, y está como Game: ≡ › Revisión', { found })
 }
 
+/**
+ * The consoles whose gamelist.xml couldn't be read: their games are there anyway,
+ * by their file names.
+ * @param {string[]} consoles  "PS2", "GameCube"
+ * @returns {string | null}
+ */
+export function gamelistNotice(consoles) {
+  if (consoles.length === 0) return null
+  return t('No pude leer los datos de ES-DE de {consoles}: sus juegos salen con el nombre del archivo.', {
+    consoles: consoles.join(', '),
+  })
+}
+
 /** How many notices at most when Relix opens: more than this covers the home screen for too long */
 export const START_NOTICES_MAX = 2
 

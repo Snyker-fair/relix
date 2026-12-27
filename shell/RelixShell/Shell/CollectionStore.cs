@@ -62,8 +62,7 @@ namespace RelixShell
                     return;
                 }
 
-                StorageFile file = await folder.CreateFileAsync(fileName, CreationCollisionOption.ReplaceExisting);
-                await FileIO.WriteTextAsync(file, text);
+                await SafeFile.WriteTextAsync(folder, fileName, text);
             }
             catch (Exception)
             {

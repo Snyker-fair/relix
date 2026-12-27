@@ -23,7 +23,7 @@ import { getPlatform, PLATFORMS } from '../core/platforms.js'
 import { movedPath } from '../core/rename.js'
 import { gamesFromFiles, mergeWithGamelist } from '../core/scan.js'
 import { closeSession } from '../core/userData.js'
-import { load, onReplaced, save } from './storage.js'
+import { load, onReplaced, save, SCANS_KEY } from './storage.js'
 
 /**
  * @typedef {import('../core/esde.js').Game & {
@@ -33,17 +33,19 @@ import { load, onReplaced, save } from './storage.js'
  *   background: fan art or screenshot (panel and screensaver); backgroundKind: which folder it came from
  *   (fanart, screenshots, titlescreens); logo: ES-DE's
  */
-/** @typedef {{ folder: string, files: string[], scannedAt: number }} SavedScan */
+/** @typedef {{ folder: string, files: string[], scannedAt: number, truncated?: boolean }} SavedScan */
 /** @typedef {{ driveId: string, systems: Record<string, SavedScan> }} ScanCache */
 /** @typedef {{ id: string, added: number, removed: number, total: number }} ScanChange */
 
 const MAX_RECENT = 10
-const SCANS_KEY = 'scans'
 
 class Library {
   /** @type {'loading'|'ready'|'error'} */
   status = $state('loading')
   error = $state('')
+  /** The consoles whose gamelist.xml couldn't be read, and why (App.svelte says it) */
+  /** @type {Record<string, string>} */
+  gamelistErrors = $state({})
   romRoot = $state('')
   /** Each console's last scan: the "saved list" */
   /** @type {Record<string, SavedScan>} */
@@ -159,12 +161,7 @@ class Library {
       this.#knowsCovers = raw.covers !== undefined
       this.coverFiles = raw.covers ?? {}
       this.#driveId = raw.driveId
-      this.#listed = Object.fromEntries(
-        PLATFORMS.map((p) => {
-          const xml = raw.gamelists[p.id]
-          return [p.id, xml ? parseGamelist(xml, p.id, { includeHidden: true }) : []]
-        }),
-      )
+      this.#readGamelists(raw)
 
       // The saved list is only valid for the same drive
       const cache = /** @type {ScanCache|null} */ (load(SCANS_KEY, null))
@@ -195,13 +192,31 @@ class Library {
    */
   async reloadDemoGamelists() {
     const raw = await loadLibrary()
+    this.#readGamelists(raw)
+    this.#rebuild()
+  }
+
+  /**
+   * ES-DE's gamelists are optional, so one that can't be read never takes the
+   * library down: its console shows its games by their file names, and it's reported.
+   * @param {import('../core/bridge.js').RawLibrary} raw
+   */
+  #readGamelists(raw) {
+    /** @type {Record<string, string>} */
+    const errors = { ...raw.gamelistErrors }
     this.#listed = Object.fromEntries(
       PLATFORMS.map((p) => {
         const xml = raw.gamelists[p.id]
-        return [p.id, xml ? parseGamelist(xml, p.id, { includeHidden: true }) : []]
+        if (!xml) return [p.id, []]
+        try {
+          return [p.id, parseGamelist(xml, p.id, { includeHidden: true })]
+        } catch (e) {
+          errors[p.id] = e instanceof Error ? e.message : String(e)
+          return [p.id, []]
+        }
       }),
     )
-    this.#rebuild()
+    this.gamelistErrors = errors
   }
 
   /**
@@ -254,7 +269,7 @@ class Library {
     const next = { ...this.scans }
     for (const id of systemIds) {
       const found = roms[id]
-      if (found) next[id] = { folder: found.folder, files: found.files, scannedAt }
+      if (found) next[id] = { folder: found.folder, files: found.files, scannedAt, ...(found.truncated ? { truncated: true } : {}) }
     }
     this.scans = next
     save(SCANS_KEY, { driveId: this.#driveId, systems: next })

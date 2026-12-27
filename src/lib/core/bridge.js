@@ -10,12 +10,14 @@
  *        -> { id, ok: true, result: {
  *             romRoot, driveId, mediaBase, thumbBase,
  *             gamelists: { psx: '<xml>' },                          (the ones that exist)
+ *             gamelistErrors: { ps2: 'why' },                       (the ones that couldn't be read)
  *             covers: { psx: ['Okami (USA).png', 'Sub/Game.jpg'] }   (covers on the USB drive)
  *           } }
- *     { id, type: 'scanRoms', payload: { systems: [{ id: 'ps2', folders: ['ps2', 'playstation2'] }] } }
+ *     { id, type: 'scanRoms', payload: { systems: [{ id: 'ps2', folders: ['ps2', 'playstation2'], extensions: ['chd', 'iso'] }] } }
  *        -> { id, ok: true, result: {
- *             roms: { ps2: { folder: 'ps2', files: ['Okami (USA).chd', 'Sub/Game.iso'] } }
- *           } }                                                   (only the consoles asked for)
+ *             roms: { ps2: { folder: 'ps2', files: ['Okami (USA).chd', 'Sub/Game.iso'], truncated: false } }
+ *           } }                                                   (only the consoles asked for;
+ *             truncated: there were more files than the shell lists)
  *     { id, type: 'launch', payload: { uri, romPath } }
  *        -> { id, ok: true, result: true }
  *     { id, type: 'listCovers', payload: { systems: ['ps2'] } }
@@ -207,7 +209,8 @@ export function setShellBackground(color) {
 }
 
 /**
- * @typedef {{folder: string, files: string[]}} RomScan
+ * @typedef {{folder: string, files: string[], truncated?: boolean}} RomScan
+ *   truncated: the console has more files than the shell lists, so games are missing
  *
  * @typedef {Object} RawLibrary
  * @property {string} romRoot                  ROM folder on the console
@@ -215,11 +218,15 @@ export function setShellBackground(color) {
  * @property {string|null} mediaBase           Base URL of ES-DE's images (null = no covers)
  * @property {string|null} [thumbBase]         Base URL of the thumbnails
  * @property {Record<string, string>} gamelists  ES-DE's XML per system
+ * @property {Record<string, string>} [gamelistErrors]  the ones the shell couldn't read, and why
  * @property {Record<string, string[]>} [covers] Covers on the USB drive per console (missing if the shell is older)
  */
 
 /** @param {import('./platforms.js').Platform} p */
 const systemRequest = (p) => ({ id: p.id, folders: p.folders })
+
+/** Scanning also says which files are games, so a game's tracks (.bin) don't use up the shell's limit @param {import('./platforms.js').Platform} p */
+const scanRequest = (p) => ({ ...systemRequest(p), extensions: p.extensions })
 
 /** @returns {Promise<RawLibrary>} */
 export async function loadLibrary() {
@@ -234,7 +241,7 @@ export async function loadLibrary() {
  */
 export async function scanRoms(systemIds) {
   const platforms = PLATFORMS.filter((p) => systemIds.includes(p.id))
-  if (mode === 'xbox') return (await request('scanRoms', { systems: platforms.map(systemRequest) })).roms
+  if (mode === 'xbox') return (await request('scanRoms', { systems: platforms.map(scanRequest) })).roms
   return demo.scanRoms(platforms)
 }
 

@@ -32,8 +32,7 @@ namespace RelixShell
             {
                 StorageFolder folder = await CoverService.CreateFoldersAsync(
                     await StorageFolder.GetFolderFromPathAsync(paths.DriveRoot), Folder, ListsFolder, system);
-                StorageFile file = await folder.CreateFileAsync(name + ".m3u", CreationCollisionOption.ReplaceExisting);
-                await FileIO.WriteTextAsync(file, text);
+                StorageFile file = await SafeFile.WriteTextAsync(folder, name + ".m3u", text);
                 return file.Path;
             }
             catch (Exception)

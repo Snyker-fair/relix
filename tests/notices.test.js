@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { playtimeNotice, startNoticesFor, systemNotice } from '../src/lib/core/notices.js'
+import { gamelistNotice, playtimeNotice, startNoticesFor, systemNotice } from '../src/lib/core/notices.js'
 import { PLAYTIME_MS, START_NOTICE_MS, toasts } from '../src/lib/ui/toasts.svelte.js'
 
 describe('what Relix says by itself', () => {
@@ -11,6 +11,13 @@ describe('what Relix says by itself', () => {
     )
     expect(systemNotice(3, 'game')).toBe('Relix encontró 3 cosas por arreglar, y está como Game: ≡ › Revisión')
     expect(systemNotice(1, null)).toBe('Relix encontró 1 cosa por arreglar: ≡ › Revisión')
+  })
+
+  it('the consoles whose ES-DE data could not be read', () => {
+    expect(gamelistNotice([])).toBeNull()
+    expect(gamelistNotice(['PS2', 'GameCube'])).toBe(
+      'No pude leer los datos de ES-DE de PS2, GameCube: sus juegos salen con el nombre del archivo.',
+    )
   })
 
   it('the time played, with the total once there is more than this time', () => {
