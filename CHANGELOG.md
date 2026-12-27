@@ -2,7 +2,7 @@
 
 Each version's section becomes the notes of its GitHub release.
 
-## [1.5.1] - unreleased
+## [1.5.1] - 2026-12-27
 
 - **Libraries that wouldn't open:** if you chose an alternative emulator for a whole
   console in ES-DE, or one of its `gamelist.xml` was damaged, Relix showed no games
